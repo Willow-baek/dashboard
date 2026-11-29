@@ -55,6 +55,15 @@ footer { flex-wrap: wrap; }
 .payment-confirm + .payment-confirm { margin-left: 8px; }
 .payment-reminder:hover { background: #ffe9b2; }
 .payment-confirm:hover { background: rgba(128,128,128,.12); }
+.payment-action-bar { position: sticky; top: 0; z-index: 1; margin: 18px 0; padding: 14px; background: #f0f6f3; color: #243b30; border-radius: 12px; }
+.payment-action-bar .payment-primary { display: block; width: 100%; min-height: 60px; padding: 15px 18px; border: 0; border-radius: 10px; background: #167143; color: #fff; font-size: 21px; font-weight: 750; line-height: 1.4; text-align: center; }
+.payment-action-bar .payment-primary:hover { background: #105b35; }
+.payment-action-bar .payment-connect-primary { background: #205bb1; }
+.payment-action-bar .payment-connect-primary:hover { background: #16488f; }
+.payment-action-bar .payment-primary:focus-visible { outline: 3px solid #132e24; outline-offset: 3px; }
+.payment-action-bar .payment-primary:disabled { opacity: .7; cursor: wait; }
+.payment-action-note { margin: 10px 0 0; font-size: 13px; line-height: 1.5; text-align: center; }
+.payment-action-bar .payment-feedback:empty { display: none; }
 .payment-reminder:focus-visible, .payment-confirm:focus-visible, .payment-field input:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .payment-urgent .payment-dday { animation: none; } }
 footer #today-briefing { min-height: 44px; white-space: nowrap; font-size: 14px; }

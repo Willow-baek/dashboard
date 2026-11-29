@@ -504,21 +504,27 @@
     detailLine('결제 방법',info.detail || payment.event.memo || '방문할 때 결제 방법을 확인해줘.');
     if (info.amount) detailLine('선결제 금액',Number(info.amount).toLocaleString('ko-KR') + '원 · ' + payment.event.package.size + '회 · ' + info.method);
     detailLine('기록할 내용','오늘(' + S.dateLabel(today()) + ') 결제한 것으로 기록하고, 새 ' + payment.event.package.size + '회 묶음은 ' + S.dateLabel(payment.dueDate) + '부터 시작해. 실제 결제를 마친 뒤 눌러줘.');
+    var actions = el('div','payment-action-bar');
+    $('detail-content').insertBefore(actions,$('detail-content').firstChild);
     if (!(config.payments && config.payments.endpoint) || !read(CACHE + '-payment-key')) {
-      var connect = el('button','text-button payment-confirm','결제기록 연결하기'); connect.addEventListener('click',openPaymentConnection); $('detail-content').appendChild(connect); return;
+      var connect = el('button','text-button payment-confirm payment-primary payment-connect-primary','가족 결제기록 연결하기'); connect.addEventListener('click',openPaymentConnection); actions.appendChild(connect);
+      actions.appendChild(el('p','payment-action-note','연결하면 ‘오늘 결제했어요’ 버튼이 나타나요.')); return;
     }
     var amountLabel = el('label','payment-field','실제 결제 금액 (선택)');
     var amount = el('input'); amount.type = 'number'; amount.min = '0'; amount.max = '10000000'; amount.step = '1'; amount.value = info.amount || ''; amountLabel.appendChild(amount); $('detail-content').appendChild(amountLabel);
-    var feedback = el('p','payment-feedback'); feedback.setAttribute('role','status'); $('detail-content').appendChild(feedback);
-    var button = el('button','text-button payment-confirm','오늘 결제했어요');
+    var feedback = el('p','payment-feedback'); feedback.setAttribute('role','status');
+    var button = el('button','text-button payment-confirm payment-primary','오늘 결제했어요');
+    actions.appendChild(button);
+    actions.appendChild(el('p','payment-action-note','오늘 날짜로 결제 완료 기록 · 가족 기기에 공유'));
+    actions.appendChild(feedback);
     var requestId = window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + '-payment';
     button.addEventListener('click',function () {
       if (!amount.checkValidity()) { amount.reportValidity(); return; }
-      button.disabled = true; feedback.textContent = '가족 결제기록에 저장 중…';
+      button.disabled = true; button.textContent = '결제 기록 저장 중…'; button.setAttribute('aria-busy','true'); feedback.textContent = '가족 결제기록에 저장 중…';
       paymentRequest({action:'record',id:payment.id,packageStart:payment.dueDate,requestId:requestId,amount:amount.value,method:info.method || '미입력'})
         .then(function (data) { paymentReceipts = data.receipts; renderAll(); openDialog('결제 기록을 저장했어','가족 기기에 함께 반영'); detailLine('결제일',S.dateLabel(today())); detailLine('새 묶음 시작',S.dateLabel(payment.dueDate)); detailLine('안내','이번 결제 알림을 숨겼어. 다음 묶음 결제 7일 전부터 다시 알려줄게.'); })
-        .catch(function (error) { feedback.textContent = error.message; button.disabled = false; });
-    }); $('detail-content').appendChild(button);
+        .catch(function (error) { feedback.textContent = error.message; button.disabled = false; button.textContent = '오늘 결제했어요'; button.removeAttribute('aria-busy'); });
+    });
   }
   function renderPayments() {
     if (!state.sheetOK && Date.now() - state.savedAt > 5 * 60000) { $('payment-section').hidden = true; return; }
