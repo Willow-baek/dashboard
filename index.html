@@ -24,9 +24,9 @@
   <script defer src="cloud-voice.js?v=20261110"></script>
   <script defer src="handoff.js?v=20261110"></script>
   <script defer src="app.js?v=20261129-payment-action"></script>
-  <link rel="stylesheet" href="todos.css?v=20261129-todos">
+  <link rel="stylesheet" href="todos.css?v=20261129-todo-grid">
   <script defer src="todo-model.js?v=20261129-todos"></script>
-  <script defer src="todos.js?v=20261129-todos"></script>
+  <script defer src="todos.js?v=20261129-todo-grid"></script>
 </head>
 <body>
   <div id="bg-wrap" aria-hidden="true">
@@ -84,6 +84,8 @@
     </div>
 
     <section id="todo-panel" class="card" aria-label="지운이 이번 주 할 일" hidden>
+      <section id="todo-today" class="todo-today" aria-label="오늘 할 일"></section>
+      <div class="todo-scroll-body">
       <div class="todo-toolbar"><div><h2>지운이 할 일</h2><p id="todo-week-label"></p></div><button id="todo-back" class="todo-small-button">일정으로 돌아가기</button></div>
       <div class="todo-week-nav"><button id="todo-prev" class="todo-small-button" aria-label="지난주 할 일">← 지난주</button><button id="todo-this-week" class="todo-small-button">이번 주</button><button id="todo-next" class="todo-small-button" aria-label="다음주 할 일">다음주 →</button></div>
       <div class="todo-achievements"><strong id="todo-achievement"></strong><span id="todo-week-achievement"></span><label><input id="todo-encouragement" type="checkbox" checked> 응원 표시</label></div>
@@ -91,6 +93,7 @@
       <div class="todo-connection"><span id="todo-connection-status"></span><div><button id="todo-connect" class="todo-small-button">가족 공유 연결</button><button id="todo-sync" class="todo-small-button">새로 불러오기</button><button id="todo-share-local" class="todo-small-button" hidden>이 기기의 할 일 공유하기</button></div></div>
       <p id="todo-feedback" class="todo-feedback" role="status" aria-live="polite"></p><div id="todo-undo" hidden></div>
       <div id="todo-groups"></div>
+      </div>
     </section>
     <footer class="card">
       <span id="weather-summary"><i data-lucide="cloud-sun"></i><span id="weather-small">서교동 · 날씨 확인 중</span></span>

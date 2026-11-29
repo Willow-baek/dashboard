@@ -3,6 +3,9 @@
   var S = window.Schedule, M = window.DashboardTodoModel, config = window.DashboardConfig;
   var panel = document.getElementById('todo-panel'), schedule = document.querySelector('.schedule-layout');
   var header = document.querySelector('.day-header'), editor = document.getElementById('todo-editor');
+  var todayPanel = document.getElementById('todo-today');
+  if (!todayPanel) { todayPanel = document.createElement('section'); todayPanel.id = 'todo-today'; todayPanel.className = 'todo-today'; panel.insertBefore(todayPanel,panel.firstChild); }
+  if (!panel.querySelector('.todo-scroll-body')) { var scrollBody = document.createElement('div'); scrollBody.className = 'todo-scroll-body'; Array.prototype.slice.call(panel.children).forEach(function (child) { if (child !== todayPanel) scrollBody.appendChild(child); }); panel.appendChild(scrollBody); }
   var storageKey = 'home-dashboard-todos-v1', cacheKey = storageKey + '-shared';
   function read(key,fallback) { try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch (error) { return fallback; } }
   function store(key,value) { localStorage.setItem(key,JSON.stringify(value)); }
@@ -13,7 +16,7 @@
   var localItems = read(storageKey,[]), cached = read(cacheKey,{items:[],ready:false});
   var sharedItems = cached.items, sharedReady = false, knownShared = cached.ready;
   var week = S.weekStart(today()), busy = false, syncing = false, draft = null, pendingAdd = null, undo = null;
-  var encouragement = read(storageKey + '-encouragement',true), expanded = {};
+  var encouragement = read(storageKey + '-encouragement',true);
   var message = '', connectionMessage = '', celebratedAt = null, restoreFocus = null;
   function rememberFocus() {
     var active = document.activeElement, row = active && active.closest('.todo-row');
@@ -133,22 +136,24 @@
     document.getElementById('todo-connection-status').textContent = connectionMessage || '이 기기에 저장 · 가족 공유 연결 확인 중';
     document.getElementById('todo-share-local').hidden = !sharedReady || !localItems.length;
     document.getElementById('todo-encouragement').checked = encouragement;
-    var list = document.getElementById('todo-groups');
-    list.querySelectorAll('details').forEach(function (group) { expanded[group.dataset.group] = group.open; }); list.replaceChildren();
-    [''].concat(Array.from({length:7},function (_,index) { return S.addDays(week,index); })).forEach(function (date) {
-      var matching = items.filter(function (item) { return (item.date || '') === date; });
-      var group = node('details','todo-day' + (date === today() ? ' is-today' : '')); group.dataset.group = week + '/' + date;
-      group.open = expanded[group.dataset.group] == null ? !date || date === today() || !!matching.length : expanded[group.dataset.group];
-      var heading = node('summary','todo-day-heading');
-      heading.appendChild(node('span','',date ? S.dateLabel(date) + (date === today() ? ' · 오늘' : '') : '이번 주 안에'));
+    var list = document.getElementById('todo-groups'); list.replaceChildren(); todayPanel.replaceChildren();
+    function groupFor(date,matching,isToday) {
+      var group = node('section',isToday ? 'todo-today-content' : 'todo-day');
+      var heading = node('h3','todo-day-heading');
+      heading.appendChild(node('span','',isToday ? '오늘 할 일 · ' + S.dateLabel(date) : date ? S.dateLabel(date) : '이번 주 안에'));
       heading.appendChild(node('span','todo-day-count',matching.length ? matching.filter(function (item) { return item.done; }).length + '개 완료 · ' + matching.length + '개' : '비워둔 날'));
       group.appendChild(heading);
-      if (!matching.length) group.appendChild(node('p','todo-empty',date ? '아직 정한 할 일이 없어.' : '요일을 정하지 않은 일은 여기 적어둬.'));
-      matching.forEach(function (item) { group.appendChild(row(item)); }); list.appendChild(group);
+      var content = node('div',isToday ? 'todo-today-items' : 'todo-day-items');
+      if (!matching.length) content.appendChild(node('p','todo-empty',date ? '정한 할 일이 없어.' : '요일을 정하지 않은 일을 적어둬.'));
+      matching.forEach(function (item) { content.appendChild(row(item)); }); group.appendChild(content); return group;
+    }
+    todayPanel.appendChild(groupFor(today(),all().filter(function (item) { return !item.deleted && item.date === today(); }),true));
+    [''].concat(Array.from({length:7},function (_,index) { return S.addDays(week,index); })).filter(function (date) { return date !== today(); }).forEach(function (date) {
+      list.appendChild(groupFor(date,items.filter(function (item) { return (item.date || '') === date; }),false));
     });
     renderUndo(); document.getElementById('todo-feedback').textContent = message;
     if (restoreFocus && !editor.open) {
-      var focusedRow = Array.prototype.filter.call(list.querySelectorAll('.todo-row'),function (element) { return element.dataset.todoId === restoreFocus.id; })[0];
+      var focusedRow = Array.prototype.filter.call(panel.querySelectorAll('.todo-row'),function (element) { return element.dataset.todoId === restoreFocus.id; })[0];
       var control = focusedRow && focusedRow.querySelectorAll('input,button')[restoreFocus.index];
       restoreFocus = null; if (control) control.focus({preventScroll:true});
     }
@@ -185,7 +190,7 @@
     event.preventDefault(); if (busy) return;
     var title = document.getElementById('todo-edit-title').value, date = document.getElementById('todo-edit-date').value;
     var steps = document.getElementById('todo-edit-steps').value.split('\n').filter(function (text) { return text.trim(); }).map(function (text,index) { var previous = draft.steps[index]; return {text:text.trim(),done:!!(previous && previous.text === text.trim() && previous.done)}; });
-    if (await save(Object.assign({},draft,{title:title,date:date,week:date ? S.weekStart(date) : draft.week,steps:steps}))) { undo = null; week = date ? S.weekStart(date) : draft.week; expanded[week + '/' + date] = true; editor.close(); render(); status('할 일을 저장했어.'); }
+    if (await save(Object.assign({},draft,{title:title,date:date,week:date ? S.weekStart(date) : draft.week,steps:steps}))) { undo = null; week = date ? S.weekStart(date) : draft.week; editor.close(); render(); status('할 일을 저장했어.'); }
   });
   document.getElementById('todo-reload-draft').addEventListener('click',function () { var latest = all().filter(function (item) { return item.id === draft.id; })[0]; if (latest) openEditor(latest); });
   document.getElementById('todo-quick-form').addEventListener('submit',async function (event) {
