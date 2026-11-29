@@ -17,11 +17,12 @@
     var result = Object.assign({},item);
     if (choice === 'tomorrow') result.date = S.addDays(today,1);
     if (choice === 'week') { result.date = ''; result.week = week; }
-    if (choice === 'next') { result.date = ''; result.week = S.addDays(week,7); }
+    if (choice === 'next') { result.date = S.addDays(week,7); result.week = result.date; }
     if (choice === 'date') result.date = date;
     return clean(result);
   }
   function visible(items,week) { return items.filter(function (item) { return !item.deleted && item.week === week; }); }
+  function displayDate(item,today) { return item.date || (item.week === S.weekStart(today) ? today : item.week); }
   function upsert(items,item) {
     var found = false;
     var result = items.map(function (entry) { if (entry.id !== item.id) return entry; found = true; return item; });
@@ -33,5 +34,5 @@
     return {today:active.filter(function (item) { return item.done && item.completedAt && S.seoulKey(new Date(item.completedAt)) === today; }).length,
       week:visible(active,week).filter(function (item) { return item.done; }).length};
   }
-  return {clean:clean,move:move,visible:visible,summary:summary,upsert:upsert};
+  return {clean:clean,move:move,visible:visible,summary:summary,upsert:upsert,displayDate:displayDate};
 }));

@@ -12,6 +12,14 @@ test('moving tasks preserves completion, completed time and small steps across w
   assert.deepEqual(moved.steps,item().steps);
   assert.equal(M.move(item(),'week','2026-11-29','2026-11-23').date,'');
   assert.equal(M.move(item(),'next','2026-11-29','2026-11-23').week,'2026-11-30');
+  assert.equal(M.move(item(),'next','2026-11-29','2026-11-23').date,'2026-11-30');
+});
+test('legacy undated tasks remain visible without changing their stored dates', () => {
+  const legacy={...item(),date:''};
+  assert.equal(M.displayDate(legacy,'2026-11-29'),'2026-11-29');
+  assert.equal(M.displayDate({...legacy,week:'2026-11-30'},'2026-11-29'),'2026-11-30');
+  assert.equal(M.displayDate(item(),'2026-11-30'),'2026-11-29');
+  assert.equal(legacy.date,'');
 });
 test('completed tasks stay visible and achievements follow Seoul dates rather than device dates', () => {
   const tasks=[item(),{...item(),id:'deleted',deleted:true},{...item(),id:'other',week:'2026-11-30',completedAt:'2026-11-28T15:05:00Z'}];

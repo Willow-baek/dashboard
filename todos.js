@@ -15,9 +15,8 @@
   function key() { return read('home-dashboard-v2-payment-key',''); }
   var localItems = read(storageKey,[]), cached = read(cacheKey,{items:[],ready:false});
   var sharedItems = cached.items, sharedReady = false, knownShared = cached.ready;
-  var week = S.weekStart(today()), busy = false, syncing = false, draft = null, pendingAdd = null, undo = null;
-  var encouragement = read(storageKey + '-encouragement',true);
-  var message = '', connectionMessage = '', celebratedAt = null, restoreFocus = null;
+  var week = S.weekStart(today()), busy = false, syncing = false, draft = null, undo = null;
+  var message = '', connectionMessage = '', restoreFocus = null;
   function rememberFocus() {
     var active = document.activeElement, row = active && active.closest('.todo-row');
     if (row) restoreFocus = {id:row.dataset.todoId,index:Array.prototype.indexOf.call(row.querySelectorAll('input,button'),active)};
@@ -34,7 +33,7 @@
       return await response.json();
     } finally { clearTimeout(timeout); }
   }
-  function status(text) { message = text; document.getElementById('todo-feedback').textContent = text; }
+  function status(text,error) { message = text; var feedback = document.getElementById('todo-feedback'); feedback.textContent = text; feedback.classList.toggle('sr-only',!error); }
   function setBusy(value) { busy = value; panel.classList.toggle('todo-busy',value); panel.querySelectorAll('button,input[type="checkbox"]').forEach(function (control) { control.disabled = value; }); document.getElementById('todo-save').disabled = value; }
   async function sync() {
     if (syncing || busy || panel.hidden || document.hidden) return;
@@ -52,7 +51,7 @@
   async function save(item) {
     if (busy) return false;
     var cleaned;
-    try { cleaned = M.clean(item); } catch (error) { status(error.message); document.getElementById('todo-editor-feedback').textContent = error.message; return false; }
+    try { cleaned = M.clean(item); } catch (error) { status(error.message,true); document.getElementById('todo-editor-feedback').textContent = error.message; return false; }
     rememberFocus(); setBusy(true);
     try {
       if (cleaned.local || !knownShared && !sharedReady) {
@@ -78,7 +77,7 @@
       return true;
     } catch (error) {
       var text = error.name === 'AbortError' ? '저장 응답을 확인하지 못했어. 새로 불러온 뒤 완료 여부를 확인해줘.' : error.message;
-      status(text); document.getElementById('todo-editor-feedback').textContent = text; return false;
+      status(text,true); document.getElementById('todo-editor-feedback').textContent = text; return false;
     } finally { setBusy(false); render(); }
   }
   function action(label,callback,className) { var button = node('button',className || 'todo-small-button',label); button.type = 'button'; button.addEventListener('click',callback); return button; }
@@ -89,17 +88,13 @@
     bar.appendChild(action('방금 변경 되돌리기',async function () {
       var current = all().filter(function (item) { return item.id === undo.before.id; })[0];
       if (!current) return;
-      if (current.version !== undo.afterVersion) { undo = null; status('그 뒤에 수정된 내용이 있어. 최신 내용을 확인해줘.'); renderUndo(); return; }
+      if (current.version !== undo.afterVersion) { undo = null; status('그 뒤에 수정된 내용이 있어. 최신 내용을 확인해줘.',true); renderUndo(); return; }
       if (await save(Object.assign({},undo.before,{version:undo.afterVersion,local:current.local}))) { undo = null; status('되돌렸어.'); renderUndo(); }
     }));
   }
   async function change(item,patch,text) {
     if (await save(Object.assign({},item,patch))) {
       noticeUndo(item,text);
-      if (!item.done && patch.done === true) {
-        celebratedAt = item.id; status(encouragement ? '하나 해냈어! 오늘의 성취가 쌓였어.' : '완료로 표시했어.'); render();
-        setTimeout(function () { celebratedAt = null; render(); },1000);
-      }
     }
   }
   function row(item) {
@@ -110,9 +105,9 @@
     element.appendChild(check);
     var body = node('div','todo-row-body');
     body.appendChild(action(item.title,function () { openEditor(item); },'todo-title-button'));
-    if (item.done) body.appendChild(node('span','todo-done-badge',encouragement ? '해냈어' : '완료'));
+    if (item.done) body.appendChild(node('span','todo-done-badge','완료'));
+    if (!item.date) body.appendChild(node('span','todo-local-badge','날짜 미정'));
     if (item.local && knownShared) body.appendChild(node('span','todo-local-badge','이 기기'));
-    if (celebratedAt === item.id && encouragement) { var cat = node('span','todo-cheer-cat'); cat.setAttribute('aria-hidden','true'); if (window.DashboardPaymentPet && window.DashboardPaymentPet.paused()) cat.classList.add('is-paused'); body.appendChild(cat); }
     item.steps.forEach(function (step,index) {
       var label = node('label','todo-step'), smallCheck = node('input'); smallCheck.type = 'checkbox'; smallCheck.checked = step.done;
       smallCheck.addEventListener('change',function () { var steps = item.steps.map(function (entry,position) { return {text:entry.text,done:position === index ? smallCheck.checked : entry.done}; }); change(item,{steps:steps},'작은 단계를 바꿨어'); });
@@ -122,34 +117,32 @@
     var menu = node('div','todo-move-menu'); menu.hidden = true;
     var more = action('···',function () { menu.hidden = !menu.hidden; more.setAttribute('aria-expanded',String(!menu.hidden)); },'todo-more');
     more.setAttribute('aria-label',item.title + ' 날짜 옮기기·삭제'); more.setAttribute('aria-expanded','false'); element.appendChild(more);
-    [['tomorrow','내일로'],['week','이번 주 안에'],['next','다음 주로']].forEach(function (option) { menu.appendChild(action(option[1],function () { change(item,M.move(item,option[0],today(),week),option[1] + ' 옮겼어'); })); });
+    [['tomorrow','내일로'],['next','다음 주로']].forEach(function (option) { menu.appendChild(action(option[1],function () { change(item,M.move(item,option[0],today(),week),option[1] + ' 옮겼어'); })); });
     menu.appendChild(action('날짜 선택',function () { openEditor(item); document.getElementById('todo-edit-date').focus(); }));
     menu.appendChild(action('삭제',function () { change(item,{deleted:true},'목록에서 지웠어'); })); element.appendChild(menu);
     return element;
   }
   function render() {
     rememberFocus();
-    var items = M.visible(all(),week), summary = M.summary(all(),today(),week);
+    var items = M.visible(all(),week);
     document.getElementById('todo-week-label').textContent = S.dateLabel(week) + ' — ' + S.dateLabel(S.addDays(week,6));
-    document.getElementById('todo-achievement').textContent = summary.today ? '오늘 ' + summary.today + '개 ' + (encouragement ? '해냈어!' : '완료') : encouragement ? '작은 한 가지부터 시작해도 좋아.' : '오늘 완료한 일 0개';
-    document.getElementById('todo-week-achievement').textContent = '이 주에 완료한 일 ' + summary.week + '개';
     document.getElementById('todo-connection-status').textContent = connectionMessage || '이 기기에 저장 · 가족 공유 연결 확인 중';
     document.getElementById('todo-share-local').hidden = !sharedReady || !localItems.length;
-    document.getElementById('todo-encouragement').checked = encouragement;
+    document.querySelector('.todo-connection').hidden = !sharedReady || !localItems.length;
     var list = document.getElementById('todo-groups'); list.replaceChildren(); todayPanel.replaceChildren();
     function groupFor(date,matching,isToday) {
       var group = node('section',isToday ? 'todo-today-content' : 'todo-day');
       var heading = node('h3','todo-day-heading');
-      heading.appendChild(node('span','',isToday ? '오늘 할 일 · ' + S.dateLabel(date) : date ? S.dateLabel(date) : '이번 주 안에'));
-      heading.appendChild(node('span','todo-day-count',matching.length ? matching.filter(function (item) { return item.done; }).length + '개 완료 · ' + matching.length + '개' : '비워둔 날'));
+      heading.appendChild(node('span','',isToday ? '오늘 할 일 · ' + S.dateLabel(date) : S.dateLabel(date)));
+      heading.appendChild(node('span','todo-day-count',matching.length ? matching.filter(function (item) { return item.done; }).length + '개 완료 · ' + matching.length + '개' : ''));
       group.appendChild(heading);
       var content = node('div',isToday ? 'todo-today-items' : 'todo-day-items');
-      if (!matching.length) content.appendChild(node('p','todo-empty',date ? '정한 할 일이 없어.' : '요일을 정하지 않은 일을 적어둬.'));
+      if (!matching.length) content.appendChild(node('p','todo-empty','할 일 없음'));
       matching.forEach(function (item) { content.appendChild(row(item)); }); group.appendChild(content); return group;
     }
-    todayPanel.appendChild(groupFor(today(),all().filter(function (item) { return !item.deleted && item.date === today(); }),true));
-    [''].concat(Array.from({length:7},function (_,index) { return S.addDays(week,index); })).filter(function (date) { return date !== today(); }).forEach(function (date) {
-      list.appendChild(groupFor(date,items.filter(function (item) { return (item.date || '') === date; }),false));
+    todayPanel.appendChild(groupFor(today(),all().filter(function (item) { return !item.deleted && M.displayDate(item,today()) === today(); }),true));
+    Array.from({length:7},function (_,index) { return S.addDays(week,index); }).filter(function (date) { return date !== today(); }).forEach(function (date) {
+      list.appendChild(groupFor(date,items.filter(function (item) { return M.displayDate(item,today()) === date; }),false));
     });
     renderUndo(); document.getElementById('todo-feedback').textContent = message;
     if (restoreFocus && !editor.open) {
@@ -159,12 +152,12 @@
     }
   }
   function openEditor(item) {
-    draft = item ? Object.assign({},item,{steps:item.steps.slice()}) : {id:uuid(),title:'',date:'',week:week,steps:[],done:false,deleted:false,version:0,local:!sharedReady && !knownShared};
-    document.getElementById('todo-editor-title').textContent = item ? '할 일 다듬기' : '작은 할 일 하나';
+    draft = item ? Object.assign({},item,{steps:item.steps.slice()}) : {id:uuid(),title:'',date:week === S.weekStart(today()) ? today() : week,week:week,steps:[],done:false,deleted:false,version:0,local:!sharedReady && !knownShared};
+    document.getElementById('todo-editor-title').textContent = item ? '할 일 수정' : '할 일 추가';
     document.getElementById('todo-edit-title').value = draft.title;
     document.getElementById('todo-edit-date').value = draft.date;
     document.getElementById('todo-edit-steps').value = draft.steps.map(function (step) { return step.text; }).join('\n');
-    document.getElementById('todo-editor-feedback').textContent = '';
+    document.getElementById('todo-editor-feedback').textContent = !sharedReady && !knownShared ? '공유 연결 전: 이 기기에만 저장' : '';
     document.getElementById('todo-reload-draft').hidden = true;
     if (!editor.open) editor.showModal(); document.getElementById('todo-edit-title').focus();
   }
@@ -179,7 +172,6 @@
   }
   document.getElementById('todo-toggle').addEventListener('click',function () { toggle(); });
   header.addEventListener('dblclick',function (event) { if (event.target.closest('button')) return; event.preventDefault(); toggle(); });
-  document.getElementById('todo-back').addEventListener('click',function () { toggle(false); });
   document.getElementById('todo-prev').addEventListener('click',function () { week = S.addDays(week,-7); render(); });
   document.getElementById('todo-next').addEventListener('click',function () { week = S.addDays(week,7); render(); });
   document.getElementById('todo-this-week').addEventListener('click',function () { week = S.weekStart(today()); render(); });
@@ -193,13 +185,6 @@
     if (await save(Object.assign({},draft,{title:title,date:date,week:date ? S.weekStart(date) : draft.week,steps:steps}))) { undo = null; week = date ? S.weekStart(date) : draft.week; editor.close(); render(); status('할 일을 저장했어.'); }
   });
   document.getElementById('todo-reload-draft').addEventListener('click',function () { var latest = all().filter(function (item) { return item.id === draft.id; })[0]; if (latest) openEditor(latest); });
-  document.getElementById('todo-quick-form').addEventListener('submit',async function (event) {
-    event.preventDefault(); var input = document.getElementById('todo-quick-title'), title = input.value.trim();
-    if (!title || busy) return;
-    if (!pendingAdd || pendingAdd.title !== title || pendingAdd.week !== week) pendingAdd = {id:uuid(),title:title,date:'',week:week,steps:[],done:false,deleted:false,version:0,local:!sharedReady && !knownShared};
-    if (await save(pendingAdd)) { input.value = ''; pendingAdd = null; undo = null; renderUndo(); status('이번 주 할 일에 적어뒀어.'); input.focus(); }
-  });
-  document.getElementById('todo-encouragement').addEventListener('change',function (event) { encouragement = event.target.checked; store(storageKey + '-encouragement',encouragement); render(); });
   document.getElementById('todo-sync').addEventListener('click',sync);
   document.getElementById('todo-connect').addEventListener('click',function () { document.getElementById('payment-connect').click(); });
   document.getElementById('todo-share-local').addEventListener('click',async function () {
@@ -215,7 +200,7 @@
         var next = localItems.filter(function (entry) { return entry.id !== item.id; }); store(storageKey,next); localItems = next;
       }
       status('이 기기의 할 일도 가족 목록에 옮겼어.');
-    } catch (error) { status(error.message); } finally { setBusy(false); render(); }
+    } catch (error) { status(error.message,true); } finally { setBusy(false); render(); }
   });
   window.addEventListener('storage',function (event) { if (event.key === storageKey) { localItems = read(storageKey,[]); render(); } if (event.key === 'home-dashboard-v2-payment-key') sync(); });
   document.addEventListener('visibilitychange',function () { if (!document.hidden) sync(); });

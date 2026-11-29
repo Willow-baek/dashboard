@@ -24,9 +24,9 @@
   <script defer src="cloud-voice.js?v=20261110"></script>
   <script defer src="handoff.js?v=20261110"></script>
   <script defer src="app.js?v=20261129-payment-action"></script>
-  <link rel="stylesheet" href="todos.css?v=20261129-todo-grid">
-  <script defer src="todo-model.js?v=20261129-todos"></script>
-  <script defer src="todos.js?v=20261129-todo-grid"></script>
+  <link rel="stylesheet" href="todos.css?v=20261129-todo-simple">
+  <script defer src="todo-model.js?v=20261129-todo-simple"></script>
+  <script defer src="todos.js?v=20261129-todo-simple"></script>
 </head>
 <body>
   <div id="bg-wrap" aria-hidden="true">
@@ -86,12 +86,10 @@
     <section id="todo-panel" class="card" aria-label="지운이 이번 주 할 일" hidden>
       <section id="todo-today" class="todo-today" aria-label="오늘 할 일"></section>
       <div class="todo-scroll-body">
-      <div class="todo-toolbar"><div><h2>지운이 할 일</h2><p id="todo-week-label"></p></div><button id="todo-back" class="todo-small-button">일정으로 돌아가기</button></div>
-      <div class="todo-week-nav"><button id="todo-prev" class="todo-small-button" aria-label="지난주 할 일">← 지난주</button><button id="todo-this-week" class="todo-small-button">이번 주</button><button id="todo-next" class="todo-small-button" aria-label="다음주 할 일">다음주 →</button></div>
-      <div class="todo-achievements"><strong id="todo-achievement"></strong><span id="todo-week-achievement"></span><label><input id="todo-encouragement" type="checkbox" checked> 응원 표시</label></div>
-      <form id="todo-quick-form" class="todo-quick-form"><label class="sr-only" for="todo-quick-title">이번 주 안에 할 일</label><input id="todo-quick-title" maxlength="200" required placeholder="이번 주 안에 할 작은 일 하나"><button type="submit" class="todo-add-button">추가</button><button type="button" id="todo-add-detail" class="todo-small-button">날짜·단계 정하기</button></form>
-      <div class="todo-connection"><span id="todo-connection-status"></span><div><button id="todo-connect" class="todo-small-button">가족 공유 연결</button><button id="todo-sync" class="todo-small-button">새로 불러오기</button><button id="todo-share-local" class="todo-small-button" hidden>이 기기의 할 일 공유하기</button></div></div>
-      <p id="todo-feedback" class="todo-feedback" role="status" aria-live="polite"></p><div id="todo-undo" hidden></div>
+      <div class="todo-toolbar"><div><h2>지운이 할 일</h2><p id="todo-week-label"></p></div>
+      <div class="todo-week-nav"><button id="todo-prev" class="todo-small-button" aria-label="지난주 할 일">← 지난주</button><button id="todo-this-week" class="todo-small-button">이번 주</button><button id="todo-next" class="todo-small-button" aria-label="다음주 할 일">다음주 →</button><button type="button" id="todo-add-detail" class="todo-add-button">할 일 추가</button></div></div>
+      <div class="todo-connection"><span id="todo-connection-status" class="sr-only"></span><div><button id="todo-connect" hidden>가족 공유 연결</button><button id="todo-sync" hidden>새로 불러오기</button><button id="todo-share-local" class="todo-small-button" hidden>이 기기의 할 일 공유하기</button></div></div>
+      <p id="todo-feedback" class="todo-feedback sr-only" role="status" aria-live="polite"></p><div id="todo-undo" hidden></div>
       <div id="todo-groups"></div>
       </div>
     </section>
@@ -115,9 +113,9 @@
   </main>
 
   <dialog id="todo-editor" class="todo-editor" aria-labelledby="todo-editor-title">
-    <form id="todo-edit-form"><div class="todo-toolbar"><h2 id="todo-editor-title">할 일 다듬기</h2><button type="button" id="todo-editor-close" class="todo-small-button">닫기</button></div>
-      <label>할 일<input id="todo-edit-title" maxlength="200" required placeholder="예: 책상 위 컵 하나 치우기"></label>
-      <label>할 날짜<input id="todo-edit-date" type="date"><small>비워두면 선택한 주의 ‘이번 주 안에’에 남겨둬.</small></label>
+    <form id="todo-edit-form"><div class="todo-toolbar"><h2 id="todo-editor-title">할 일 수정</h2><button type="button" id="todo-editor-close" class="todo-small-button">닫기</button></div>
+      <label>할 일<input id="todo-edit-title" maxlength="200" required></label>
+      <label>할 날짜<input id="todo-edit-date" type="date" required></label>
       <label>작은 단계 (선택)<textarea id="todo-edit-steps" rows="4" placeholder="한 줄에 하나씩, 최대 10개"></textarea></label>
       <p id="todo-editor-feedback" class="todo-feedback" role="status"></p><button type="button" id="todo-reload-draft" class="todo-small-button" hidden>최신 내용으로 다시 열기</button><button id="todo-save" type="submit" class="todo-add-button">할 일 저장</button>
     </form>
