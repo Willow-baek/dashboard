@@ -1,0 +1,37 @@
+(function (root,factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./schedule.js'));
+  else root.DashboardTodoModel = factory(root.Schedule);
+}(typeof self !== 'undefined' ? self : this,function (S) {
+  'use strict';
+  function clean(item) {
+    var title = S.text(item.title);
+    if (!title || title.length > 200) throw new Error('할 일은 1~200자로 적어줘.');
+    var date = item.date ? S.date(item.date) : '';
+    if (item.date && !date) throw new Error('날짜를 확인해줘.');
+    var week = S.weekStart(date || S.date(item.week) || S.seoulKey(new Date()));
+    var steps = (item.steps || []).map(function (step) { return {text:S.text(step.text),done:step.done === true}; }).filter(function (step) { return step.text; });
+    if (steps.length > 10 || steps.some(function (step) { return step.text.length > 160; })) throw new Error('작은 단계는 160자 이내로 최대 10개까지 적어줘.');
+    return Object.assign({},item,{title:title,date:date,week:week,steps:steps,done:item.done === true,deleted:item.deleted === true});
+  }
+  function move(item,choice,today,week,date) {
+    var result = Object.assign({},item);
+    if (choice === 'tomorrow') result.date = S.addDays(today,1);
+    if (choice === 'week') { result.date = ''; result.week = week; }
+    if (choice === 'next') { result.date = ''; result.week = S.addDays(week,7); }
+    if (choice === 'date') result.date = date;
+    return clean(result);
+  }
+  function visible(items,week) { return items.filter(function (item) { return !item.deleted && item.week === week; }); }
+  function upsert(items,item) {
+    var found = false;
+    var result = items.map(function (entry) { if (entry.id !== item.id) return entry; found = true; return item; });
+    if (!found) result.push(item);
+    return result;
+  }
+  function summary(items,today,week) {
+    var active = items.filter(function (item) { return !item.deleted; });
+    return {today:active.filter(function (item) { return item.done && item.completedAt && S.seoulKey(new Date(item.completedAt)) === today; }).length,
+      week:visible(active,week).filter(function (item) { return item.done; }).length};
+  }
+  return {clean:clean,move:move,visible:visible,summary:summary,upsert:upsert};
+}));

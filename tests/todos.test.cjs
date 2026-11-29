@@ -1,0 +1,34 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const M = require('../todo-model.js');
+const item = () => M.clean({id:'test-todo-12345678',title:'컵 하나 치우기',date:'2026-11-29',week:'2026-11-23',done:true,completedAt:'2026-11-29T01:00:00Z',steps:[{text:'컵 가져오기',done:true}],deleted:false,version:2});
+
+test('moving tasks preserves completion, completed time and small steps across weeks', () => {
+  const moved=M.move(item(),'tomorrow','2026-11-29','2026-11-23');
+  assert.equal(moved.date,'2026-11-30');
+  assert.equal(moved.week,'2026-11-30');
+  assert.equal(moved.done,true);
+  assert.equal(moved.completedAt,item().completedAt);
+  assert.deepEqual(moved.steps,item().steps);
+  assert.equal(M.move(item(),'week','2026-11-29','2026-11-23').date,'');
+  assert.equal(M.move(item(),'next','2026-11-29','2026-11-23').week,'2026-11-30');
+});
+test('completed tasks stay visible and achievements follow Seoul dates rather than device dates', () => {
+  const tasks=[item(),{...item(),id:'deleted',deleted:true},{...item(),id:'other',week:'2026-11-30',completedAt:'2026-11-28T15:05:00Z'}];
+  assert.equal(M.visible(tasks,'2026-11-23').length,1);
+  assert.deepEqual(M.summary(tasks,'2026-11-29','2026-11-23'),{today:2,week:1});
+});
+test('checking or editing a local task keeps its original position', () => {
+  const tasks=[{...item(),id:'first',done:false},{...item(),id:'second',done:false},{...item(),id:'third',done:false}];
+  const updated=M.upsert(tasks,{...tasks[1],done:true,title:'완료한 일'});
+  assert.deepEqual(updated.map(task=>task.id),['first','second','third']);
+  assert.equal(updated[1].done,true);
+  assert.equal(M.upsert(updated,{...item(),id:'fourth'}).length,4);
+});
+test('task input validates titles, dates and step limits without changing completion', () => {
+  assert.throws(()=>M.clean({...item(),title:'  '}));
+  assert.throws(()=>M.clean({...item(),date:'invalid'}));
+  assert.throws(()=>M.clean({...item(),steps:Array(11).fill({text:'한 단계',done:false})}));
+  assert.equal(M.clean({...item(),title:' 수정한 제목 '}).title,'수정한 제목');
+  assert.equal(M.clean({...item(),title:'수정한 제목'}).done,true);
+});
