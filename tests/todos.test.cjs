@@ -40,3 +40,13 @@ test('task input validates titles, dates and step limits without changing comple
   assert.equal(M.clean({...item(),title:' 수정한 제목 '}).title,'수정한 제목');
   assert.equal(M.clean({...item(),title:'수정한 제목'}).done,true);
 });
+test('reordering changes one task while preserving completion and supports undo',()=>{
+ const tasks=['a','b','c'].map((id,index)=>({...item(),id,order:index}));
+ const moved=M.reorder(tasks,'b',-1);
+ assert.deepEqual(M.ordered(M.upsert(tasks,moved)).map(x=>x.id),['b','a','c']);
+ assert.equal(moved.done,true);assert.equal(moved.completedAt,tasks[1].completedAt);
+ const down=M.reorder(tasks,'a',1);
+ assert.deepEqual(M.ordered(M.upsert(tasks,down)).map(x=>x.id),['b','a','c']);
+ assert.equal(M.reorder(tasks,'a',-1),null);assert.equal(M.reorder(tasks,'c',1),null);
+ assert.deepEqual(M.ordered(M.upsert(M.upsert(tasks,moved),tasks[1])).map(x=>x.id),['a','b','c']);
+});

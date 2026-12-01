@@ -5,7 +5,7 @@ const vm = require('node:vm');
 function server() {
   const rows=[], opened=[];
   let initialized=false, released=0;
-  const sheet={appendRow:row=>rows.push(row),setFrozenRows(){},getDataRange:()=>({getValues:()=>rows}),getRange:(row,column)=>({setNumberFormat(){},setValues:values=>{rows[row-1]=values[0];}})};
+  const sheet={appendRow:row=>rows.push(row),setFrozenRows(){},getDataRange:()=>({getValues:()=>rows}),getRange:(row,column)=>({setNumberFormat(){},setValue:value=>{rows[row-1][column-1]=value;},setValues:values=>{rows[row-1]=values[0];}})};
   const context={Date,JSON,Number,String,Array,Error,isNaN,
     PropertiesService:{getScriptProperties:()=>({getProperty:key=>({FAMILY_KEY:'test-family-key',LEDGER_ID:'private',SPREADSHEET_ID:'public'})[key]})},
     SpreadsheetApp:{openById:id=>{opened.push(id); assert.equal(id,'private'); return {getSheetByName:()=>initialized?sheet:null,insertSheet:name=>{assert.equal(name,'할일');initialized=true;return sheet;}};},flush(){}},
@@ -54,4 +54,13 @@ test('deletion is reversible and completion remains recorded until explicitly un
   assert.equal(deleted.items[0].deleted,true);
   assert.equal(deleted.items[0].done,true);
   assert.equal(save(service,{...item,done:false},2,'restored-id-123456789').items[0].completedAt,'');
+});
+test('order is shared, survives older clients, and legacy rows keep their positions',()=>{
+ const service=server();save(service,item,0);
+ save(service,{...item,id:'second-id-123456789'},0,'second-request-123456');
+ const moved=save(service,{...item,id:'second-id-123456789',order:-1},1,'order-request-1234567');
+ assert.equal(moved.items[1].order,-1);
+ const edited=save(service,{...item,id:'second-id-123456789',title:'수정'},2,'older-request-1234567');
+ assert.equal(edited.items[1].order,-1);
+ assert.equal(save(service,{...item,order:'bad'},1,'invalid-request-12345').ok,false);
 });

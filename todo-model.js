@@ -23,6 +23,18 @@
   }
   function visible(items,week) { return items.filter(function (item) { return !item.deleted && item.week === week; }); }
   function displayDate(item,today) { return item.date || (item.week === S.weekStart(today) ? today : item.week); }
+  function ordered(items) {
+    return items.map(function (item,index) { var rank = Number.isFinite(item.order) ? item.order : index; return {item:Object.assign({},item,{order:rank}),rank:rank,index:index}; }).sort(function (a,b) { return a.rank - b.rank || a.index - b.index; }).map(function (entry) { return entry.item; });
+  }
+  function reorder(items,id,direction) {
+    var sorted = ordered(items), index = sorted.findIndex(function (item) { return item.id === id; });
+    var target = index + direction;
+    if (index < 0 || target < 0 || target >= sorted.length) return null;
+    var before = target < index ? target - 1 : target, after = before + 1;
+    function rank(position) { return Number.isFinite(sorted[position].order) ? sorted[position].order : position; }
+    var value = before < 0 ? rank(after) - 1 : after >= sorted.length ? rank(before) + 1 : (rank(before) + rank(after)) / 2;
+    return Object.assign({},sorted[index],{order:value});
+  }
   function upsert(items,item) {
     var found = false;
     var result = items.map(function (entry) { if (entry.id !== item.id) return entry; found = true; return item; });
@@ -34,5 +46,5 @@
     return {today:active.filter(function (item) { return item.done && item.completedAt && S.seoulKey(new Date(item.completedAt)) === today; }).length,
       week:visible(active,week).filter(function (item) { return item.done; }).length};
   }
-  return {clean:clean,move:move,visible:visible,summary:summary,upsert:upsert,displayDate:displayDate};
+  return {clean:clean,move:move,visible:visible,summary:summary,upsert:upsert,displayDate:displayDate,ordered:ordered,reorder:reorder};
 }));

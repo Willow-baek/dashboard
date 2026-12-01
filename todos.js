@@ -40,6 +40,7 @@
     if (!key()) { sharedReady = false; connectionMessage = '이 기기에만 저장 · 기존 가족 연결 코드로 공유할 수 있어'; render(); return; }
     syncing = true;
     var startedRevision = revision;
+    var previousSnapshot = JSON.stringify(sharedItems), wasReady = sharedReady;
     try {
       var data = await request({action:'todos.list'});
       if (startedRevision !== revision) return;
@@ -50,7 +51,7 @@
     } catch (error) { sharedReady = false; connectionMessage = knownShared ? '마지막 공유 목록 · 연결을 확인한 뒤 저장해줘' : '이 기기에만 저장 · 공유 연결을 확인해줘'; }
     finally { syncing = false; }
     if (!sharedReady) status('공유 연결을 확인하지 못했어. 연결되면 다시 불러올게.',true);
-    render();
+    if (!wasReady || !sharedReady || previousSnapshot !== JSON.stringify(sharedItems)) render();
     if (sharedReady && localItems.length) await shareLocal();
   }
   async function save(item) {
@@ -121,7 +122,13 @@
     element.appendChild(body);
     var menu = node('div','todo-move-menu'); menu.hidden = true;
     var more = action('···',function () { menu.hidden = !menu.hidden; more.setAttribute('aria-expanded',String(!menu.hidden)); },'todo-more');
-    more.setAttribute('aria-label',item.title + ' 날짜 옮기기·삭제'); more.setAttribute('aria-expanded','false'); element.appendChild(more);
+    more.setAttribute('aria-label',item.title + ' 순서·날짜 변경·삭제'); more.setAttribute('aria-expanded','false'); element.appendChild(more);
+    var siblings = M.ordered(all()).filter(function (entry) { return !entry.deleted && M.displayDate(entry,today()) === M.displayDate(item,today()); });
+    [[-1,'위로 이동'],[1,'아래로 이동']].forEach(function (option) {
+      var moved = M.reorder(siblings,item.id,option[0]);
+      var button = action(option[1],function () { if (moved) change(item,{order:moved.order},'순서를 바꿨어'); });
+      button.disabled = !moved; menu.appendChild(button);
+    });
     [['tomorrow','내일로'],['next','다음 주로']].forEach(function (option) { menu.appendChild(action(option[1],function () { change(item,M.move(item,option[0],today(),week),option[1] + ' 옮겼어'); })); });
     menu.appendChild(action('날짜 선택',function () { openEditor(item); document.getElementById('todo-edit-date').focus(); }));
     menu.appendChild(action('삭제',function () { change(item,{deleted:true},'목록에서 지웠어'); })); element.appendChild(menu);
@@ -129,7 +136,7 @@
   }
   function render() {
     rememberFocus();
-    var items = M.visible(all(),week);
+    var items = M.visible(M.ordered(all()),week);
     document.getElementById('todo-week-label').textContent = S.dateLabel(week) + ' — ' + S.dateLabel(S.addDays(week,6));
     document.getElementById('todo-connection-status').textContent = connectionMessage || '이 기기에 저장 · 가족 공유 연결 확인 중';
     document.getElementById('todo-share-local').hidden = true;
@@ -146,7 +153,7 @@
       if (!matching.length) content.appendChild(node('p','todo-empty','할 일 없음'));
       matching.forEach(function (item) { content.appendChild(row(item)); }); group.appendChild(content); return group;
     }
-    todayPanel.appendChild(groupFor(today(),all().filter(function (item) { return !item.deleted && M.displayDate(item,today()) === today(); }),true));
+    todayPanel.appendChild(groupFor(today(),M.ordered(all()).filter(function (item) { return !item.deleted && M.displayDate(item,today()) === today(); }),true));
     Array.from({length:7},function (_,index) { return S.addDays(week,index); }).filter(function (date) { return date !== today(); }).forEach(function (date) {
       list.appendChild(groupFor(date,items.filter(function (item) { return M.displayDate(item,today()) === date; }),false));
     });
