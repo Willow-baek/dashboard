@@ -69,10 +69,14 @@
     var alerts = field(row, ['alerts','알림','알람']);
     var periodValue = field(row, ['period_end','기간종료일','끝나는날짜']);
     var periodEnd = date(periodValue);
+    var repeatChangeValue = field(row, ['repeat_change_date','반복변경일']);
+    var repeatChangeDate = date(repeatChangeValue);
+    var nextWeeks = interval(field(row, ['next_repeat','변경후반복']));
     return {
       id: field(row, ['id','ID','일정ID']) || 'auto:' + title,
       title: title, date: anchor,
       time: time(field(row, ['time','기본 시간','기본시간','시간'])), weeks: weeks,
+      repeatChangeDate:repeatChangeDate, nextWeeks:nextWeeks,
       variable: /매회|확인|variable/i.test(mode),
       alerts: alerts ? !/^(false|0|아니오|off)$/i.test(alerts) : !/아카데미|academy|방문|오는\s*날/i.test(title),
       packageSize: Math.min(100, Math.max(0, parseInt(field(row, ['package_size','묶음횟수']),10) || 0)),
@@ -82,7 +86,7 @@
       travel: Math.min(360, Math.max(0, parseInt(field(row, ['travel_minutes','이동시간','준비·이동시간']), 10) || 0)),
       end: date(field(row, ['end_date','반복종료일','종료일'])), periodEnd:periodEnd,
       active: !/^(true|1|중단)$/i.test(paused) && !/^(false|0|중단|아니오|off)$/i.test(active),
-      issue: weeks < 0 ? '반복 규칙 확인 필요' : !anchor ? '예약 날짜 확인 필요' : periodValue && (!periodEnd || periodEnd < anchor) ? '기간 종료일 확인 필요' : periodEnd && weeks ? '기간 일정은 반복을 비워주세요' : ''
+      issue: weeks < 0 || repeatChangeValue && (!repeatChangeDate || repeatChangeDate < anchor || nextWeeks < 1) ? '반복 규칙 확인 필요' : !anchor ? '예약 날짜 확인 필요' : periodValue && (!periodEnd || periodEnd < anchor) ? '기간 종료일 확인 필요' : periodEnd && weeks ? '기간 일정은 반복을 비워주세요' : ''
     };
   }
   function legacyRows(data) {
@@ -121,6 +125,13 @@
     });
   }
   function expandRaw(schedules, exceptions, start, end) {
+    schedules = schedules.reduce(function (segments,s) {
+      if (!s.repeatChangeDate || !s.nextWeeks) return segments.concat(s);
+      var oldEnd = addDays(s.repeatChangeDate,-1);
+      segments.push(Object.assign({},s,{end:s.end && s.end < oldEnd ? s.end : oldEnd,repeatChangeDate:''}));
+      if (!s.end || s.end >= s.repeatChangeDate) segments.push(Object.assign({},s,{date:s.repeatChangeDate,weeks:s.nextWeeks,repeatChangeDate:''}));
+      return segments;
+    },[]);
     var lookup = {};
     exceptions.forEach(function (e) { if (e.id && e.original) lookup[e.id + '/' + e.original] = e; });
     var results = [];

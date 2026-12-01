@@ -172,3 +172,11 @@ test('cancelled and unconfirmed appointments are silent; late opening uses the a
   assert.equal(S.alertSpeech(due),'7분 뒤, 오후 12시 20분에 코나 심리상담센터 일정이 있어. 준비해줘.');
   assert.equal(S.dueAlerts([{...events[0],cancelled:true},{...events[0],time:''}],{},new Date('2026-10-13T03:13:00Z')).length,0);
 });
+test('a future cadence change preserves paid weekly history and skips therapist holidays',()=>{
+ const schedule=S.normalize({id:'kona',title:'코나',date:'2026-10-21',time:'11:00',repeat:'1주마다',반복변경일:'2026-12-16',변경후반복:'2주마다',묶음횟수:'5',결제묶음시작일:'2026-11-03',결제일:'2026-11-03'});
+ const exceptions=S.normalizeExceptions([{event_id:'kona',original_date:'2026-11-11',action:'변경',date:'2026-11-10'},...['2026-12-02','2026-12-09'].map(d=>({event_id:'kona',original_date:d,action:'취소'}))]);
+ const events=S.expand([schedule],exceptions,'2026-11-01','2027-01-31');
+ assert.deepEqual(events.filter(e=>!e.cancelled).map(e=>e.date),['2026-11-04','2026-11-10','2026-11-18','2026-11-25','2026-12-16','2026-12-30','2027-01-13','2027-01-27']);
+ const resumed=events.find(e=>e.date==='2026-12-16');assert.equal(resumed.time,'11:00');assert.equal(resumed.weeks,2);assert.equal(resumed.package.lesson,5);assert.equal(resumed.package.paid,true);assert.equal(resumed.package.nextDate,'2026-12-30');
+ assert.ok(S.normalize({date:'2026-10-21',repeat:'1주마다',반복변경일:'invalid',변경후반복:'2주마다'}).issue);
+});
