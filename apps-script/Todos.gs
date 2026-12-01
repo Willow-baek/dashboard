@@ -1,4 +1,12 @@
 function handleDashboardTodos_(body,props) {
+  // Reading a complete sheet snapshot does not need the write lock. Frequent
+  // family polling must not queue behind itself and starve actual saves.
+  if (body.action === 'todos.list') {
+    const privateId = props.getProperty('LEDGER_ID');
+    if (!privateId) return {ok:false,code:'todo_setup',error:'가족 투두 저장소 연결을 확인해줘.'};
+    const sheet = SpreadsheetApp.openById(privateId).getSheetByName('할일');
+    return {ok:true,items:sheet ? sheet.getDataRange().getValues().slice(1).filter(row => row[0]).map(dashboardTodoUnpack_) : []};
+  }
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -13,7 +21,7 @@ function handleDashboardTodos_(body,props) {
       sheet.getRange('A:K').setNumberFormat('@');
     }
     const rows = sheet.getDataRange().getValues();
-    const unpack = (row,index) => ({id:String(row[0]),title:String(row[1]).replace(/^'(?=[=+\-@])/,'').trim(),week:String(row[2]),date:String(row[3] || ''),done:String(row[4]) === 'true',completedAt:String(row[5] || ''),steps:JSON.parse(row[6] || '[]'),version:Number(row[7]),updatedAt:String(row[8]),deleted:String(row[9]) === 'true',order:row[11] !== '' && row[11] != null && Number.isFinite(Number(row[11])) ? Number(row[11]) : index || 0});
+    const unpack = dashboardTodoUnpack_;
     const items = () => sheet.getDataRange().getValues().slice(1).filter(row => row[0]).map(unpack);
     if (body.action === 'todos.list') return {ok:true,items:items()};
     if (body.action !== 'todos.save') return {ok:false,error:'지원하지 않는 할 일 요청이야.'};
@@ -41,4 +49,7 @@ function handleDashboardTodos_(body,props) {
     SpreadsheetApp.flush();
     return {ok:true,items:items()};
   } finally { lock.releaseLock(); }
+}
+function dashboardTodoUnpack_(row,index) {
+  return {id:String(row[0]),title:String(row[1]).replace(/^'(?=[=+\-@])/,'').trim(),week:String(row[2]),date:String(row[3] || ''),done:String(row[4]) === 'true',completedAt:String(row[5] || ''),steps:JSON.parse(row[6] || '[]'),version:Number(row[7]),updatedAt:String(row[8]),deleted:String(row[9]) === 'true',order:row[11] !== '' && row[11] != null && Number.isFinite(Number(row[11])) ? Number(row[11]) : index || 0};
 }

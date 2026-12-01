@@ -26,7 +26,7 @@
   async function request(body) {
     if (!key() || !config.payments || !config.payments.endpoint) throw new Error('가족 결제기록 연결에서 연결 코드를 먼저 입력해줘.');
     var controller = window.AbortController ? new AbortController() : null;
-    var timeout = setTimeout(function () { if (controller) controller.abort(); },18000);
+    var timeout = setTimeout(function () { if (controller) controller.abort(); },45000);
     try {
       var response = await fetch(config.payments.endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({},body,{key:key()})),signal:controller ? controller.signal : undefined});
       if (!response.ok) throw new Error('연결 응답을 확인하지 못했어.');

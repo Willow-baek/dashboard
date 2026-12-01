@@ -24,7 +24,8 @@ test('todo reads and writes require the family key and never access the public s
   assert.equal(service.opened.length,0);
   assert.equal(service.post({action:'todos.list',key:'test-family-key'}).ok,true);
   assert.deepEqual(service.opened,['private']);
-  assert.equal(service.rows.length,1);
+  assert.equal(service.rows.length,0);
+  assert.equal(service.released,0);
 });
 test('optimistic versions prevent overwrites and repeated saves are idempotent', () => {
   const service=server();
@@ -37,7 +38,7 @@ test('optimistic versions prevent overwrites and repeated saves are idempotent',
   const moved=save(service,{...completed,date:'',week:'2026-11-30'},2,'moved-id-1234567890');
   assert.equal(moved.items[0].done,true);
   assert.equal(moved.items[0].completedAt,completed.completedAt);
-  assert.ok(service.released>=6);
+  assert.equal(service.released,5);
 });
 test('todo validation blocks formula injection, invalid dates and malformed steps', () => {
   const service=server();
