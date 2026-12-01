@@ -16,7 +16,7 @@
   var localItems = read(storageKey,[]), cached = read(cacheKey,{items:[],ready:false});
   var sharedItems = cached.items, sharedReady = false, knownShared = cached.ready;
   var week = S.weekStart(today()), busy = false, syncing = false, draft = null, undo = null;
-  var message = '', connectionMessage = '', restoreFocus = null, revision = 0;
+  var message = '', connectionMessage = '', restoreFocus = null, revision = 0, dragging = false;
   function rememberFocus() {
     var active = document.activeElement, row = active && active.closest('.todo-row');
     if (row) restoreFocus = {id:row.dataset.todoId,index:Array.prototype.indexOf.call(row.querySelectorAll('input,button'),active)};
@@ -36,14 +36,14 @@
   function status(text,error) { message = text; var feedback = document.getElementById('todo-feedback'); feedback.textContent = text; feedback.classList.toggle('sr-only',!error); }
   function setBusy(value) { busy = value; panel.classList.toggle('todo-busy',value); panel.querySelectorAll('button,input[type="checkbox"]').forEach(function (control) { control.disabled = value; }); document.getElementById('todo-save').disabled = value; }
   async function sync() {
-    if (syncing || busy || document.hidden) return;
+    if (syncing || busy || dragging || document.hidden) return;
     if (!key()) { sharedReady = false; connectionMessage = '이 기기에만 저장 · 기존 가족 연결 코드로 공유할 수 있어'; render(); return; }
     syncing = true;
     var startedRevision = revision;
     var previousSnapshot = JSON.stringify(sharedItems), wasReady = sharedReady;
     try {
       var data = await request({action:'todos.list'});
-      if (startedRevision !== revision) return;
+      if (startedRevision !== revision || dragging) return;
       if (!data.ok || !Array.isArray(data.items)) {
         sharedReady = false;
         connectionMessage = knownShared ? '공유 연결 확인 필요 · 저장은 연결 복구 후 가능' : '이 기기에만 저장 · 가족 공유 서버 업데이트가 필요해';
@@ -103,6 +103,91 @@
       noticeUndo(item,text);
     }
   }
+  function dragHandle(handle,element,item) {
+    var state = null, suppressClick = false;
+    handle.style.touchAction = 'none';
+    handle.title = '끌어서 순서 변경 · 짧게 누르면 메뉴';
+    handle.addEventListener('click',function (event) {
+      if (suppressClick) { event.preventDefault(); event.stopImmediatePropagation(); suppressClick = false; }
+    },true);
+    handle.addEventListener('keydown',function (event) {
+      if (!event.altKey || !['ArrowUp','ArrowDown'].includes(event.key)) return;
+      event.preventDefault();
+      var siblings = M.ordered(all()).filter(function (entry) { return !entry.deleted && M.displayDate(entry,today()) === M.displayDate(item,today()); });
+      var moved = M.reorder(siblings,item.id,event.key === 'ArrowUp' ? -1 : 1);
+      if (moved) change(item,{order:moved.order},'순서를 바꿨어');
+    });
+    handle.addEventListener('pointerdown',function (event) {
+      if (busy || dragging || event.button !== 0) return;
+      suppressClick = false;
+      state = {id:event.pointerId,x:event.clientX,y:event.clientY,active:false,target:null,after:false};
+      handle.setPointerCapture(event.pointerId);
+    });
+    function clearTarget() {
+      if (state && state.target) state.target.classList.remove('todo-drop-before','todo-drop-after');
+    }
+    function finish(event,cancelled) {
+      if (!state || event.pointerId !== state.id) return;
+      var current = state, target = current.target, after = current.after;
+      clearTarget(); state = null; dragging = false;
+      element.classList.remove('todo-dragging');
+      element.style.transform = '';
+      handle.removeAttribute('aria-pressed');
+      document.removeEventListener('pointermove',move);
+      document.removeEventListener('pointerup',up);
+      document.removeEventListener('pointercancel',cancel);
+      document.removeEventListener('keydown',escape);
+      if (handle.hasPointerCapture(current.id)) handle.releasePointerCapture(current.id);
+      if (!current.active) return;
+      suppressClick = true;
+      if (cancelled || !target) return;
+      var siblings = M.ordered(all()).filter(function (entry) { return !entry.deleted && M.displayDate(entry,today()) === M.displayDate(item,today()); });
+      var remaining = siblings.filter(function (entry) { return entry.id !== item.id; });
+      var index = remaining.findIndex(function (entry) { return entry.id === target.dataset.todoId; }) + (after ? 1 : 0);
+      var oldIndex = siblings.findIndex(function (entry) { return entry.id === item.id; });
+      if (index === oldIndex) return;
+      var moved = M.reorder(siblings,item.id,index - oldIndex);
+      if (moved) change(item,{order:moved.order},'순서를 바꿨어');
+    }
+    function move(event) {
+      if (!state || event.pointerId !== state.id) return;
+      if (!state.active && Math.hypot(event.clientX-state.x,event.clientY-state.y) < 6) return;
+      event.preventDefault(); state.active = true; dragging = true;
+      element.classList.add('todo-dragging'); handle.setAttribute('aria-pressed','true');
+      element.style.transform = 'translate(' + (event.clientX-state.x) + 'px,' + (event.clientY-state.y) + 'px)';
+      var container = element.parentElement, bounds = container.getBoundingClientRect();
+      var scroller = container.closest('.todo-scroll-body') || container;
+      var scrollBounds = scroller.getBoundingClientRect();
+      if (event.clientY < scrollBounds.top + 36) scroller.scrollTop -= 18;
+      if (event.clientY > scrollBounds.bottom - 36) scroller.scrollTop += 18;
+      clearTarget(); state.target = null;
+      if (event.clientX < bounds.left-24 || event.clientX > bounds.right+24 || event.clientY < scrollBounds.top-24 || event.clientY > scrollBounds.bottom+24) return;
+      var closest = null, distance = Infinity;
+      container.querySelectorAll('.todo-row').forEach(function (candidate) {
+        if (candidate === element) return;
+        var rect = candidate.getBoundingClientRect();
+        var dx = Math.max(rect.left-event.clientX,0,event.clientX-rect.right);
+        var dy = Math.max(rect.top-event.clientY,0,event.clientY-rect.bottom);
+        var score = dx*dx + dy*dy;
+        if (score < distance) { distance = score; closest = candidate; }
+      });
+      if (!closest) return;
+      var rect = closest.getBoundingClientRect(); state.target = closest;
+      state.after = event.clientY > rect.top + rect.height/2;
+      closest.classList.add(state.after ? 'todo-drop-after' : 'todo-drop-before');
+    }
+    function up(event) { finish(event,false); }
+    function cancel(event) { finish(event,true); }
+    function escape(event) { if (event.key === 'Escape' && state) { event.preventDefault(); finish({pointerId:state.id},true); } }
+    handle.addEventListener('pointerdown',function () {
+      if (!state) return;
+      document.addEventListener('pointermove',move,{passive:false});
+      document.addEventListener('pointerup',up);
+      document.addEventListener('pointercancel',cancel);
+      document.addEventListener('keydown',escape);
+    });
+    handle.addEventListener('lostpointercapture',function (event) { if (state) finish(event,true); });
+  }
   function row(item) {
     var element = node('div','todo-row' + (item.done ? ' is-done' : ''));
     element.dataset.todoId = item.id;
@@ -123,12 +208,7 @@
     var menu = node('div','todo-move-menu'); menu.hidden = true;
     var more = action('···',function () { menu.hidden = !menu.hidden; more.setAttribute('aria-expanded',String(!menu.hidden)); },'todo-more');
     more.setAttribute('aria-label',item.title + ' 순서·날짜 변경·삭제'); more.setAttribute('aria-expanded','false'); element.appendChild(more);
-    var siblings = M.ordered(all()).filter(function (entry) { return !entry.deleted && M.displayDate(entry,today()) === M.displayDate(item,today()); });
-    [[-1,'위로 이동'],[1,'아래로 이동']].forEach(function (option) {
-      var moved = M.reorder(siblings,item.id,option[0]);
-      var button = action(option[1],function () { if (moved) change(item,{order:moved.order},'순서를 바꿨어'); });
-      button.disabled = !moved; menu.appendChild(button);
-    });
+    dragHandle(more,element,item);
     [['tomorrow','내일로'],['next','다음 주로']].forEach(function (option) { menu.appendChild(action(option[1],function () { change(item,M.move(item,option[0],today(),week),option[1] + ' 옮겼어'); })); });
     menu.appendChild(action('날짜 선택',function () { openEditor(item); document.getElementById('todo-edit-date').focus(); }));
     menu.appendChild(action('삭제',function () { change(item,{deleted:true},'목록에서 지웠어'); })); element.appendChild(menu);

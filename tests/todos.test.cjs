@@ -50,3 +50,8 @@ test('reordering changes one task while preserving completion and supports undo'
  assert.equal(M.reorder(tasks,'a',-1),null);assert.equal(M.reorder(tasks,'c',1),null);
  assert.deepEqual(M.ordered(M.upsert(M.upsert(tasks,moved),tasks[1])).map(x=>x.id),['a','b','c']);
 });
+test('dragging directly across several tasks uses the requested insertion position',()=>{
+ const tasks=['a','b','c','d'].map((id,index)=>({...item(),id,order:index}));
+ assert.deepEqual(M.ordered(M.upsert(tasks,M.reorder(tasks,'a',3))).map(x=>x.id),['b','c','d','a']);
+ assert.deepEqual(M.ordered(M.upsert(tasks,M.reorder(tasks,'d',-3))).map(x=>x.id),['d','a','b','c']);
+});

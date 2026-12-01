@@ -73,3 +73,8 @@
 @media (max-width: 1000px) { #todo-groups { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width: 620px) { #todo-panel { padding: 0; overflow: hidden; } .todo-scroll-body { padding: 12px; } .todo-today { padding: 12px; max-height: 30%; } .todo-today-items { grid-template-columns: minmax(0,1fr); max-height: 110px; } #todo-groups { grid-template-columns: minmax(0,1fr); gap: 10px; } .todo-toolbar h2 { font-size: 22px; } .todo-achievements { gap: 8px; } .todo-achievements strong { font-size: 18px; } .todo-achievements label { margin-left: 0; } .todo-row { padding: 10px 4px; gap: 7px; } .todo-title-button { font-size: 16px; } .todo-quick-form #todo-add-detail { width: 100%; } .todo-toggle { right: 8px; top: 3px; } .todo-editor { padding: 20px; } }
 @media (prefers-reduced-motion: reduce) { .todo-cheer-cat { animation: none; } }
+.todo-more { cursor: grab; user-select: none; -webkit-user-select: none; }
+.todo-more:active { cursor: grabbing; }
+.todo-row.todo-dragging { position: relative; z-index: 3; opacity: .75; background: var(--panel, #eef3ef); outline: 1px dashed currentColor; outline-offset: -1px; pointer-events: none; }
+.todo-row.todo-drop-before { box-shadow: 0 -3px 0 0 currentColor; }
+.todo-row.todo-drop-after { box-shadow: 0 3px 0 0 currentColor; }
