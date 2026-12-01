@@ -70,7 +70,7 @@
         var next = M.upsert(localItems,cleaned);
         store(storageKey,next); localItems = next;
       } else {
-        if (!sharedReady) throw new Error('가족 공유 연결을 확인한 뒤 다시 저장해줘.');
+        if (!key()) throw new Error('가족 연결 코드를 연결한 뒤 다시 저장해줘.');
         var data = await request({action:'todos.save',item:cleaned,expectedVersion:cleaned.version || 0,requestId:uuid()});
         if (!data.ok) {
           var confirmed = Array.isArray(data.items) && data.items.filter(function (entry) { return entry.id === cleaned.id; })[0];
