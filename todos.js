@@ -16,7 +16,7 @@
   var localItems = read(storageKey,[]), cached = read(cacheKey,{items:[],ready:false});
   var sharedItems = cached.items, sharedReady = false, knownShared = cached.ready;
   var week = S.weekStart(today()), busy = false, syncing = false, draft = null, undo = null;
-  var message = '', connectionMessage = '', restoreFocus = null;
+  var message = '', connectionMessage = '', restoreFocus = null, revision = 0;
   function rememberFocus() {
     var active = document.activeElement, row = active && active.closest('.todo-row');
     if (row) restoreFocus = {id:row.dataset.todoId,index:Array.prototype.indexOf.call(row.querySelectorAll('input,button'),active)};
@@ -36,23 +36,28 @@
   function status(text,error) { message = text; var feedback = document.getElementById('todo-feedback'); feedback.textContent = text; feedback.classList.toggle('sr-only',!error); }
   function setBusy(value) { busy = value; panel.classList.toggle('todo-busy',value); panel.querySelectorAll('button,input[type="checkbox"]').forEach(function (control) { control.disabled = value; }); document.getElementById('todo-save').disabled = value; }
   async function sync() {
-    if (syncing || busy || panel.hidden || document.hidden) return;
+    if (syncing || busy || document.hidden) return;
     if (!key()) { sharedReady = false; connectionMessage = '이 기기에만 저장 · 기존 가족 연결 코드로 공유할 수 있어'; render(); return; }
     syncing = true;
+    var startedRevision = revision;
     try {
       var data = await request({action:'todos.list'});
+      if (startedRevision !== revision) return;
       if (!data.ok || !Array.isArray(data.items)) {
         sharedReady = false;
         connectionMessage = knownShared ? '공유 연결 확인 필요 · 저장은 연결 복구 후 가능' : '이 기기에만 저장 · 가족 공유 서버 업데이트가 필요해';
       } else { persistShared(data.items); connectionMessage = '가족 공유 연결됨 · 변경 내용은 함께 반영돼'; }
     } catch (error) { sharedReady = false; connectionMessage = knownShared ? '마지막 공유 목록 · 연결을 확인한 뒤 저장해줘' : '이 기기에만 저장 · 공유 연결을 확인해줘'; }
-    syncing = false; render();
+    finally { syncing = false; }
+    if (!sharedReady) status('공유 연결을 확인하지 못했어. 연결되면 다시 불러올게.',true);
+    render();
+    if (sharedReady && localItems.length) await shareLocal();
   }
   async function save(item) {
     if (busy) return false;
     var cleaned;
     try { cleaned = M.clean(item); } catch (error) { status(error.message,true); document.getElementById('todo-editor-feedback').textContent = error.message; return false; }
-    rememberFocus(); setBusy(true);
+    rememberFocus(); revision++; setBusy(true);
     try {
       if (cleaned.local || !knownShared && !sharedReady) {
         var previous = localItems.filter(function (entry) { return entry.id === cleaned.id; })[0];
@@ -78,7 +83,7 @@
     } catch (error) {
       var text = error.name === 'AbortError' ? '저장 응답을 확인하지 못했어. 새로 불러온 뒤 완료 여부를 확인해줘.' : error.message;
       status(text,true); document.getElementById('todo-editor-feedback').textContent = text; return false;
-    } finally { setBusy(false); render(); }
+    } finally { setBusy(false); render(); if (localItems.length && key()) setTimeout(sync,0); }
   }
   function action(label,callback,className) { var button = node('button',className || 'todo-small-button',label); button.type = 'button'; button.addEventListener('click',callback); return button; }
   function noticeUndo(previous,text) { var current = all().filter(function (item) { return item.id === previous.id; })[0]; undo = {before:previous,afterVersion:current.version}; status(text + ' · 되돌릴 수 있어'); renderUndo(); }
@@ -127,8 +132,9 @@
     var items = M.visible(all(),week);
     document.getElementById('todo-week-label').textContent = S.dateLabel(week) + ' — ' + S.dateLabel(S.addDays(week,6));
     document.getElementById('todo-connection-status').textContent = connectionMessage || '이 기기에 저장 · 가족 공유 연결 확인 중';
-    document.getElementById('todo-share-local').hidden = !sharedReady || !localItems.length;
-    document.querySelector('.todo-connection').hidden = !sharedReady || !localItems.length;
+    document.getElementById('todo-share-local').hidden = true;
+    document.getElementById('todo-connect').hidden = !!key();
+    document.querySelector('.todo-connection').hidden = !!key();
     var list = document.getElementById('todo-groups'); list.replaceChildren(); todayPanel.replaceChildren();
     function groupFor(date,matching,isToday) {
       var group = node('section',isToday ? 'todo-today-content' : 'todo-day');
@@ -157,7 +163,7 @@
     document.getElementById('todo-edit-title').value = draft.title;
     document.getElementById('todo-edit-date').value = draft.date;
     document.getElementById('todo-edit-steps').value = draft.steps.map(function (step) { return step.text; }).join('\n');
-    document.getElementById('todo-editor-feedback').textContent = !sharedReady && !knownShared ? '공유 연결 전: 이 기기에만 저장' : '';
+    document.getElementById('todo-editor-feedback').textContent = !sharedReady && !knownShared ? (key() ? '연결되면 자동으로 가족에게 공유돼.' : '가족 연결 코드를 먼저 연결하면 함께 볼 수 있어.') : '';
     document.getElementById('todo-reload-draft').hidden = true;
     if (!editor.open) editor.showModal(); document.getElementById('todo-edit-title').focus();
   }
@@ -187,7 +193,7 @@
   document.getElementById('todo-reload-draft').addEventListener('click',function () { var latest = all().filter(function (item) { return item.id === draft.id; })[0]; if (latest) openEditor(latest); });
   document.getElementById('todo-sync').addEventListener('click',sync);
   document.getElementById('todo-connect').addEventListener('click',function () { document.getElementById('payment-connect').click(); });
-  document.getElementById('todo-share-local').addEventListener('click',async function () {
+  async function shareLocal() {
     if (busy || !sharedReady) return; setBusy(true);
     try {
       for (var item of localItems.slice()) {
@@ -199,12 +205,15 @@
         }
         var next = localItems.filter(function (entry) { return entry.id !== item.id; }); store(storageKey,next); localItems = next;
       }
-      status('이 기기의 할 일도 가족 목록에 옮겼어.');
+      status('가족 목록에 저장했어.');
     } catch (error) { status(error.message,true); } finally { setBusy(false); render(); }
-  });
+  }
+  document.getElementById('todo-share-local').addEventListener('click',shareLocal);
   window.addEventListener('storage',function (event) { if (event.key === storageKey) { localItems = read(storageKey,[]); render(); } if (event.key === 'home-dashboard-v2-payment-key') sync(); });
   document.addEventListener('visibilitychange',function () { if (!document.hidden) sync(); });
   window.addEventListener('online',sync);
-  setInterval(sync,30000);
+  window.addEventListener('focus',sync);
+  setInterval(sync,5000);
+  sync();
   new MutationObserver(function () { if (document.getElementById('detail-overlay').hidden) sync(); }).observe(document.getElementById('detail-overlay'),{attributes:true,attributeFilter:['hidden']});
 }());
