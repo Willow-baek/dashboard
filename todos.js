@@ -222,7 +222,8 @@
     document.getElementById('todo-share-local').hidden = true;
     document.getElementById('todo-connect').hidden = !!key();
     document.querySelector('.todo-connection').hidden = !!key();
-    var list = document.getElementById('todo-groups'); list.replaceChildren(); todayPanel.replaceChildren();
+    var list = document.getElementById('todo-groups'), pastList = document.getElementById('todo-past-groups');
+    list.replaceChildren(); pastList.replaceChildren(); todayPanel.replaceChildren();
     function groupFor(date,matching,isToday) {
       var group = node('section',isToday ? 'todo-today-content' : 'todo-day');
       var heading = node('h3','todo-day-heading');
@@ -235,8 +236,10 @@
     }
     todayPanel.appendChild(groupFor(today(),M.ordered(all()).filter(function (item) { return !item.deleted && M.displayDate(item,today()) === today(); }),true));
     Array.from({length:7},function (_,index) { return S.addDays(week,index); }).filter(function (date) { return date !== today(); }).forEach(function (date) {
-      list.appendChild(groupFor(date,items.filter(function (item) { return M.displayDate(item,today()) === date; }),false));
+      (date < today() ? pastList : list).appendChild(groupFor(date,items.filter(function (item) { return M.displayDate(item,today()) === date; }),false));
     });
+    if (!pastList.children.length) pastList.appendChild(node('p','todo-empty','지난 날짜 없음'));
+    if (!list.children.length) list.appendChild(node('p','todo-empty','남은 날짜 없음'));
     renderUndo(); document.getElementById('todo-feedback').textContent = message;
     if (restoreFocus && !editor.open) {
       var focusedRow = Array.prototype.filter.call(panel.querySelectorAll('.todo-row'),function (element) { return element.dataset.todoId === restoreFocus.id; })[0];
