@@ -6,7 +6,7 @@
 .todo-scroll-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px; overscroll-behavior: contain; }
 .todo-today { display: flex; flex-direction: column; flex: 0 0 auto; min-height: 74px; max-height: 36%; overflow: hidden; padding: 12px 20px; border-bottom: 1px solid var(--line); background: rgba(128,128,128,.08); }
 .todo-today-content { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
-.todo-today-items { overflow-y: auto; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 14px; flex: 1; min-height: 0; max-height: 150px; }
+.todo-today-items { overflow-y: auto; display: grid; grid-template-columns: minmax(0,1fr); gap: 0; flex: 1; min-height: 0; max-height: 150px; }
 .todo-today .todo-day-heading { padding: 0 0 8px; }
 #todo-groups { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); align-items: start; gap: 12px; margin-top: 10px; }
 #dashboard.todo-open #weekly-toggle, #dashboard.todo-open .message-band { display: none; }
