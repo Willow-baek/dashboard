@@ -39,17 +39,27 @@
     var area=panel.getBoundingClientRect(), controls=panel.querySelector('.todo-controls').getBoundingClientRect();
     var top=controls.bottom-area.top+8,bottom=area.height-12;
     var today=document.getElementById('todo-today').getBoundingClientRect();
-    var laneRight=today.right-area.left-58, laneLeft=laneRight-6;
+    var left=today.left-area.left+8, right=today.right-area.left-8;
     var heading=document.querySelector('#todo-today .todo-day-heading');
     if(heading)top=Math.max(top,heading.getBoundingClientRect().bottom-area.top+4);
-    var fallback={id:'idle',left:laneLeft,right:laneRight,y:Math.max(top,Math.min(bottom-52,today.bottom-area.top-58))};
-    var points=[];
-    panel.querySelectorAll('#todo-today .todo-row:not(.is-done)').forEach(function (row) {
-      var r=row.getBoundingClientRect(), y=r.bottom-area.top-48;
-      if(r.top>=Math.max(controls.bottom,today.top) && r.bottom<=Math.min(today.bottom,area.bottom))points.push({id:row.dataset.todoId,left:laneLeft,right:laneRight,y:Math.max(top,y)});
+    bottom=Math.min(bottom,today.bottom-area.top-6);
+    var obstacles=[];
+    document.querySelectorAll('#todo-today .todo-title-button,#todo-today .todo-step span,#todo-today .todo-done-badge,#todo-today .todo-local-badge,#todo-today .todo-schedule-row span,#todo-today .todo-empty,#todo-today .todo-move-menu button').forEach(function(el){
+      var range=document.createRange();range.selectNodeContents(el);
+      Array.from(range.getClientRects()).forEach(function(r){obstacles.push({left:r.left-area.left-5,right:r.right-area.left+5,top:r.top-area.top-5,bottom:r.bottom-area.top+5});});
     });
-    if(!points.length)points.push(fallback);
-    return {points:points,left:laneLeft,right:laneRight+52,top:top,bottom:Math.max(top,bottom-52),width:area.width};
+    document.querySelectorAll('#todo-today input,#todo-today .todo-more').forEach(function(el){var r=el.getBoundingClientRect();obstacles.push({left:r.left-area.left-4,right:r.right-area.left+4,top:r.top-area.top-4,bottom:r.bottom-area.top+4});});
+    function safe(p){return p.x>=left && p.x+51<=right && p.y>=top && p.y+51<=bottom && !obstacles.some(function(r){return p.x<r.right && p.x+51>r.left && p.y<r.bottom && p.y+51>r.top;});}
+    var points=[];
+    panel.querySelectorAll('#todo-today .todo-row:not(.is-done)').forEach(function(row){
+      var r=row.getBoundingClientRect(),y=Math.max(top,r.bottom-area.top-49);
+      for(var x=r.left-area.left;x+51<=Math.min(right,r.right-area.left);x+=10){if(safe({x:x,y:y}))points.push({id:row.dataset.todoId+':'+Math.round(x),left:x,right:x,y:y});}
+    });
+    if(!points.length){
+      for(var y=bottom-51;y>=top;y-=16){for(var x=left;x+51<=right;x+=16){if(safe({x:x,y:y}))points.push({id:'idle',left:x,right:x,y:y});}if(points.length)break;}
+    }
+    if(!points.length)points.push({id:'hidden',left:left,right:left,y:top});
+    return {points:points,left:left,right:right,top:top,bottom:Math.max(top,bottom-51),width:area.width,safe:safe};
   }
   var last=0,elapsed=0,initialized=false;
   function frame(time) {
@@ -57,7 +67,7 @@
     var dt=Math.min(50,time-(last||time));last=time;
     if(!panel.hidden&&!initialized){
       var initial=platforms(),shelf=initial.points[0];
-      cats.forEach(function(cat,index){cat.point={x:shelf.left+index*Math.min(60,Math.max(0,shelf.right-shelf.left)),y:shelf.y};cat.from=cat.point;cat.to=cat.point;cat.target=shelf.id;});
+      cats.forEach(function(cat,index){shelf=initial.points[Math.min(index*6,initial.points.length-1)];cat.point={x:shelf.left,y:shelf.y};cat.from=cat.point;cat.to=cat.point;cat.target=shelf.id;});
       initialized=true;
     }
     var paused=panel.hidden||document.hidden||reduced.matches||document.getElementById('todo-editor').open||!document.getElementById('detail-overlay').hidden||window.DashboardPaymentPet&&window.DashboardPaymentPet.paused()||panel.querySelector('.todo-dragging');
@@ -80,7 +90,12 @@
       }
       if(cat.target==='idle'){cat.from=cat.to;cat.start=elapsed;cat.duration=0;}
       var progress=cat.duration?(elapsed-cat.start)/cat.duration:1,moving=progress<1;
-      cat.point=position(cat.from,cat.to,progress,cat.jump);
+      var next=position(cat.from,cat.to,progress,cat.jump);
+      if(!world.safe(next) && world.safe(cat.point)){
+        cat.from=cat.point;cat.to=cat.point;cat.duration=0;cat.start=elapsed;moving=false;next=cat.point;
+      }
+      cat.point=next;
+      cat.el.style.visibility=world.safe(cat.point)?'visible':'hidden';
       cat.el.style.transform='translate('+cat.point.x+'px,'+cat.point.y+'px)';
       cat.el.style.setProperty('--kitten-face',cat.face);
       cat.el.classList.toggle('is-walking',moving&&!cat.jump);cat.el.classList.toggle('is-jumping',moving&&cat.jump);
