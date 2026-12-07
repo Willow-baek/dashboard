@@ -24,22 +24,29 @@
       '<ellipse cx="26" cy="49" rx="6" ry="3" fill="#df9bac" opacity=".65"/><ellipse cx="72" cy="49" rx="6" ry="3" fill="#df9bac" opacity=".65"/>'+
       '<path d="M45 47Q49 44 53 47L49 51Z" fill="#efa9b9"/><path d="M49 51Q45 56 42 52M49 51Q53 56 56 52" stroke="'+(calico?outline:'#eeccd0')+'" stroke-width="1.6" stroke-linecap="round"/>'+
       '<path d="M24 46L12 43M24 51L11 52M75 46L87 43M75 51L88 52" stroke="'+(calico?outline:'#b9b2c6')+'" stroke-width="1.3" stroke-linecap="round"/>'+
-      '</g></g></svg>';
+      '</g></g><g class="kitten-profile"><ellipse cx="43" cy="70" rx="25" ry="17" fill="'+fur+'" stroke="'+outline+'" stroke-width="2.5"/>'+
+      (calico?'<ellipse cx="32" cy="67" rx="12" ry="13" fill="#d49a60"/>':'')+
+      '<g class="kitten-leg leg-a"><path d="M29 75L26 87L38 87" stroke="'+outline+'" stroke-width="9" stroke-linecap="round"/></g><g class="kitten-leg leg-b"><path d="M59 74L63 87L74 87" stroke="'+outline+'" stroke-width="9" stroke-linecap="round"/></g>'+
+      '<path d="M47 39L47 15L61 26L70 15L74 39" fill="'+fur+'" stroke="'+outline+'" stroke-width="2.5" stroke-linejoin="round"/><path d="M51 22L52 34L59 29" fill="#d88d9e"/>'+
+      '<path d="M46 37Q55 26 69 33Q80 38 79 47L88 50Q87 61 70 63Q49 64 44 51Z" fill="'+fur+'" stroke="'+outline+'" stroke-width="2.5"/>'+
+      '<ellipse cx="69" cy="43" rx="6" ry="8" fill="'+(calico?'#7ba78a':'#e0cf83')+'"/><ellipse cx="71" cy="43" rx="2.5" ry="6" fill="#20202b"/><circle cx="68" cy="40" r="2" fill="white"/><path d="M83 48L89 50L84 53Z" fill="#efa9b9"/><path d="M76 55L91 56" stroke="#b9b2c6" stroke-width="1.4"/></g></svg>';
   }
   var cats=[false,true].map(function (calico,index) {
     var el=document.createElement('div');el.className='todo-kitten '+(calico?'is-calico':'is-black');el.innerHTML=drawing(calico);layer.appendChild(el);
-    return {el:el,from:{x:20+index*90,y:90},to:{x:20+index*90,y:90},point:{x:20+index*90,y:90},start:0,duration:0,wait:index*1200,face:1};
+    return {el:el,from:{x:20+index*90,y:90},to:{x:20+index*90,y:90},point:{x:20+index*90,y:90},start:0,duration:0,wait:22000+index*12000,face:1};
   });
   function platforms() {
     var area=panel.getBoundingClientRect(), controls=panel.querySelector('.todo-controls').getBoundingClientRect();
     var top=controls.bottom-area.top+8,bottom=area.height-12;
     var today=document.getElementById('todo-today').getBoundingClientRect();
-    var points=[{left:Math.max(8,today.left-area.left+8),right:Math.min(area.width-80,today.right-area.left-78),y:Math.max(top,bottom-76)}];
-    panel.querySelectorAll('#todo-today .todo-row,#todo-today .todo-schedule-row,#todo-today .todo-day-heading').forEach(function (row) {
-      var r=row.getBoundingClientRect(), y=r.top-area.top-62;
-      if(y>=top && y<bottom-64)points.push({left:r.left-area.left,right:Math.max(r.left-area.left,r.right-area.left-76),y:y});
+    var fallback={id:'idle',left:today.left-area.left+18,right:today.left-area.left+78,y:Math.max(top,Math.min(bottom-52,today.bottom-area.top-58))};
+    var points=[];
+    panel.querySelectorAll('#todo-today .todo-row:not(.is-done)').forEach(function (row) {
+      var r=row.getBoundingClientRect(), y=r.bottom-area.top-48;
+      if(r.top>=Math.max(controls.bottom,today.top) && r.bottom<=Math.min(today.bottom,area.bottom))points.push({id:row.dataset.todoId,left:r.left-area.left+8,right:Math.max(r.left-area.left+8,r.right-area.left-56),y:Math.max(top,y)});
     });
-    return {points:points,top:top,bottom:Math.max(top,bottom-76),width:area.width};
+    if(!points.length)points.push(fallback);
+    return {points:points,top:top,bottom:Math.max(top,bottom-52),width:area.width};
   }
   var last=0,elapsed=0,initialized=false;
   function frame(time) {
@@ -47,7 +54,7 @@
     var dt=Math.min(50,time-(last||time));last=time;
     if(!panel.hidden&&!initialized){
       var initial=platforms(),shelf=initial.points[0];
-      cats.forEach(function(cat,index){cat.point={x:shelf.left+index*Math.min(90,Math.max(0,shelf.right-shelf.left)),y:shelf.y};cat.from=cat.point;cat.to=cat.point;});
+      cats.forEach(function(cat,index){cat.point={x:shelf.left+index*Math.min(60,Math.max(0,shelf.right-shelf.left)),y:shelf.y};cat.from=cat.point;cat.to=cat.point;cat.target=shelf.id;});
       initialized=true;
     }
     var paused=panel.hidden||document.hidden||reduced.matches||document.getElementById('todo-editor').open||!document.getElementById('detail-overlay').hidden||window.DashboardPaymentPet&&window.DashboardPaymentPet.paused()||panel.querySelector('.todo-dragging');
@@ -57,15 +64,18 @@
     var world=platforms();
     layer.style.clipPath='inset('+world.top+'px 0 0 0)';
     cats.forEach(function(cat,index){
-      if(elapsed>=cat.start+cat.duration+cat.wait){
-        var shelf=world.points[Math.floor(Math.random()*world.points.length)];
-        cat.from={x:Math.max(8,Math.min(world.width-80,cat.point.x)),y:Math.max(world.top,Math.min(world.bottom,cat.point.y))};
-        cat.to={x:shelf.left+Math.random()*Math.max(0,shelf.right-shelf.left),y:shelf.y};
+      if(elapsed>=cat.start+cat.duration+cat.wait || !world.points.some(function(p){return p.id===cat.target;})){
+        var shelf=world.points.find(function(p){return p.id===cat.target;});
+        if(!shelf || Math.random()<.2)shelf=world.points[Math.floor(Math.random()*world.points.length)];
+        cat.target=shelf.id;
+        cat.from={x:Math.max(8,Math.min(world.width-56,cat.point.x)),y:Math.max(world.top,Math.min(world.bottom,cat.point.y))};
+        cat.to={x:Math.max(shelf.left,Math.min(shelf.right,cat.from.x+(Math.random()-.5)*72)),y:shelf.y};
         cat.jump=Math.abs(cat.to.y-cat.from.y)>15;
-        cat.duration=cat.jump?850:Math.max(1300,Math.abs(cat.to.x-cat.from.x)/35*1000);
-        cat.start=elapsed;cat.wait=1800+Math.random()*2500;
+        cat.duration=cat.jump?1100:Math.max(1800,Math.abs(cat.to.x-cat.from.x)/22*1000);
+        cat.start=elapsed;cat.wait=22000+index*9000+Math.random()*18000;
         cat.face=cat.to.x>=cat.from.x?1:-1;
       }
+      if(cat.target==='idle'){cat.from=cat.to;cat.start=elapsed;cat.duration=0;}
       var progress=cat.duration?(elapsed-cat.start)/cat.duration:1,moving=progress<1;
       cat.point=position(cat.from,cat.to,progress,cat.jump);
       cat.el.style.transform='translate('+cat.point.x+'px,'+cat.point.y+'px)';

@@ -89,7 +89,7 @@
 .todo-today { position: relative; }
 #todo-panel { position: relative; }
 .todo-pet-world { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 5; }
-.todo-kitten { position: absolute; left: 0; top: 0; width: 76px; height: 76px; will-change: transform; }
+.todo-kitten { position: absolute; left: 0; top: 0; width: 51px; height: 51px; will-change: transform; }
 .todo-kitten svg { width: 100%; height: 100%; overflow: visible; transform: scaleX(var(--kitten-face,1)); }
 .kitten-tail { transform-origin: 74px 76px; animation: kittenTail 2.4s ease-in-out infinite alternate; }
 .kitten-eyes { transform-origin: 49px 40px; animation: kittenBlink 6.7s infinite; }
@@ -104,3 +104,8 @@
 @keyframes kittenBob { to { transform: translateY(-2px); } }
 @keyframes kittenStep { from { transform: translateX(-3px) rotate(-12deg); } to { transform: translateX(3px) rotate(12deg); } }
 @media (prefers-reduced-motion: reduce) { .todo-kitten * { animation: none !important; } }
+
+.kitten-profile { display: none; }
+.is-walking .kitten-body, .is-jumping .kitten-body { display: none; }
+.is-walking .kitten-profile, .is-jumping .kitten-profile { display: block; }
+.todo-kitten .kitten-tail { animation-duration: 5s; }
