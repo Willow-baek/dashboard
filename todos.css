@@ -83,3 +83,15 @@
 .todo-row.todo-drop-after { box-shadow: 0 3px 0 0 currentColor; }
 
 @media (max-width: 620px) { .todo-controls { padding: 12px; order: 0; } .todo-today { order: 1; border-inline: 0; } .todo-past { order: 2; } .todo-future { order: 3; } }
+.todo-schedule-row { display: flex; flex-direction: column; gap: 5px; padding: 12px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
+.todo-schedule-label { font-size: 12px; opacity: .8; }
+.todo-schedule-title { font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
+.todo-today { position: relative; }
+.todo-today-items { padding-right: 52px; }
+.todo-cats { position: absolute; top: 46px; right: 8px; width: 48px; height: 64px; pointer-events: none; transition: top 1.8s ease-in-out; }
+.todo-black-cat { display: block; font-size: 30px; animation: todoCatClimb 3s ease-in-out infinite alternate; }
+.todo-spotted-cat { display: block; width: 44px; height: 36px; background: url('assets/house-cat-walk.png') left center / 400% 100% no-repeat; animation: todoCatSteps .8s steps(4) infinite; }
+@keyframes todoCatClimb { to { transform: translateY(-8px) rotate(-8deg); } }
+@keyframes todoCatSteps { to { background-position: 133.333% center; } }
+.todo-cats.is-paused, .todo-cats.is-paused * { animation-play-state: paused; transition: none; }
+@media (prefers-reduced-motion: reduce) { .todo-cats, .todo-cats * { animation: none; transition: none; } }

@@ -217,6 +217,7 @@
   function render() {
     rememberFocus();
     var items = M.visible(M.ordered(all()),week);
+    var scheduleEvents = window.DashboardScheduleEvents ? window.DashboardScheduleEvents(week < today() ? week : today(),S.addDays(week,6) > today() ? S.addDays(week,6) : today()) : [];
     document.getElementById('todo-week-label').textContent = S.dateLabel(week) + ' — ' + S.dateLabel(S.addDays(week,6));
     document.getElementById('todo-connection-status').textContent = connectionMessage || '이 기기에 저장 · 가족 공유 연결 확인 중';
     document.getElementById('todo-share-local').hidden = true;
@@ -231,7 +232,14 @@
       heading.appendChild(node('span','todo-day-count',matching.length ? matching.filter(function (item) { return item.done; }).length + '개 완료 · ' + matching.length + '개' : ''));
       group.appendChild(heading);
       var content = node('div',isToday ? 'todo-today-items' : 'todo-day-items');
-      if (!matching.length) content.appendChild(node('p','todo-empty','할 일 없음'));
+      var appointments = scheduleEvents.filter(function (event) { return event.date <= date && (event.endDate || event.date) >= date; });
+      if (!matching.length && !appointments.length) content.appendChild(node('p','todo-empty','할 일 없음'));
+      appointments.forEach(function (event) {
+        var entry = node('div','todo-schedule-row');
+        entry.appendChild(node('span','todo-schedule-label','일정표 · ' + (event.time ? S.clockLabel(event.time) : '시간 확인 필요')));
+        entry.appendChild(node('span','todo-schedule-title',event.title));
+        content.appendChild(entry);
+      });
       matching.forEach(function (item) { content.appendChild(row(item)); }); group.appendChild(content); return group;
     }
     todayPanel.appendChild(groupFor(today(),M.ordered(all()).filter(function (item) { return !item.deleted && M.displayDate(item,today()) === today(); }),true));
@@ -240,6 +248,10 @@
     });
     if (!pastList.children.length) pastList.appendChild(node('p','todo-empty','지난 날짜 없음'));
     if (!list.children.length) list.appendChild(node('p','todo-empty','남은 날짜 없음'));
+    var cats = node('div','todo-cats'); cats.setAttribute('aria-hidden','true');
+    cats.appendChild(node('span','todo-black-cat','🐈‍⬛'));
+    cats.appendChild(node('span','todo-spotted-cat'));
+    todayPanel.appendChild(cats);
     renderUndo(); document.getElementById('todo-feedback').textContent = message;
     if (restoreFocus && !editor.open) {
       var focusedRow = Array.prototype.filter.call(panel.querySelectorAll('.todo-row'),function (element) { return element.dataset.todoId === restoreFocus.id; })[0];
@@ -302,7 +314,20 @@
   window.addEventListener('storage',function (event) { if (event.key === storageKey) { localItems = read(storageKey,[]); render(); } if (event.key === 'home-dashboard-v2-payment-key') sync(); });
   document.addEventListener('visibilitychange',function () { if (!document.hidden) sync(); });
   window.addEventListener('online',sync);
+  window.addEventListener('dashboard-schedules-updated',function () { if (!panel.hidden && !dragging && !busy) render(); });
   window.addEventListener('focus',sync);
+  setInterval(function () {
+    if (panel.hidden || document.hidden) return;
+    var cats = todayPanel.querySelector('.todo-cats');
+    if (!cats) return;
+    var paused = editor.open || !document.getElementById('detail-overlay').hidden || window.DashboardPaymentPet && window.DashboardPaymentPet.paused();
+    cats.classList.toggle('is-paused',!!paused);
+    if (paused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var rows = todayPanel.querySelectorAll('.todo-row,.todo-schedule-row');
+    var area = todayPanel.getBoundingClientRect();
+    var target = rows.length ? rows[Math.floor(Date.now()/6000)%rows.length].getBoundingClientRect().top-area.top : 52;
+    cats.style.top = Math.max(40,Math.min(area.height-60,target)) + 'px';
+  },1000);
   setInterval(sync,5000);
   sync();
   new MutationObserver(function () { if (document.getElementById('detail-overlay').hidden) sync(); }).observe(document.getElementById('detail-overlay'),{attributes:true,attributeFilter:['hidden']});

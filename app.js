@@ -437,11 +437,13 @@
   function renderAll() {
     state.events = S.expand(displaySchedules(),state.exceptions,S.weekStart(today()),S.addDays(today(),42));
     renderClock(); renderStrip(); renderCalendar(); if (state.loaded) renderSchedules(); renderMessage(); renderFacilities();
+    window.dispatchEvent(new Event('dashboard-schedules-updated'));
     if (window.DashboardHouseCat) window.DashboardHouseCat.refresh();
     $('today-briefing').disabled = !state.loaded;
     updateBriefing();
     if (window.LegacyTheme) window.LegacyTheme.update(state.weatherOK && state.weather ? state.weather.current.weather_code : 0,new Date(Date.now() + 9 * 3600000).getUTCHours());
   }
+  window.DashboardScheduleEvents = function (start,end) { return S.expand(displaySchedules(),state.exceptions,start,end).filter(function (event) { return !event.cancelled; }); };
   function openDialog(title,label) {
     stopBriefing();
     state.facilityDetail = '';
