@@ -4,7 +4,8 @@
     var p = Math.max(0,Math.min(1,t));
     return {x:from.x+(to.x-from.x)*p,y:from.y+(to.y-from.y)*p-(jump ? Math.sin(Math.PI*p)*Math.min(85,30+Math.abs(to.y-from.y)*.35) : 0)};
   }
-  if (typeof module === 'object' && module.exports) { module.exports={position:position}; return; }
+  function apart(a,b) { return Math.hypot(a.x-b.x,a.y-b.y) >= 85; }
+  if (typeof module === 'object' && module.exports) { module.exports={position:position,apart:apart}; return; }
   var panel=document.getElementById('todo-panel'), reduced=matchMedia('(prefers-reduced-motion: reduce)');
   var layer=document.createElement('div');layer.className='todo-pet-world';layer.setAttribute('aria-hidden','true');panel.appendChild(layer);
   function drawing(calico) {
@@ -67,7 +68,12 @@
     var dt=Math.min(50,time-(last||time));last=time;
     if(!panel.hidden&&!initialized){
       var initial=platforms(),shelf=initial.points[0];
-      cats.forEach(function(cat,index){shelf=initial.points[Math.min(index*6,initial.points.length-1)];cat.point={x:shelf.left,y:shelf.y};cat.from=cat.point;cat.to=cat.point;cat.target=shelf.id;});
+      cats.forEach(function(cat,index){
+        var options=initial.points.filter(function(p){return cats.slice(0,index).every(function(other){return other.el.hidden || apart({x:p.left,y:p.y},other.point);});});
+        cat.el.hidden=!options.length;
+        shelf=options.length?options[Math.floor(options.length/2)]:initial.points[0];
+        cat.point={x:shelf.left,y:shelf.y};cat.from=cat.point;cat.to=cat.point;cat.target=shelf.id;
+      });
       initialized=true;
     }
     var paused=panel.hidden||document.hidden||reduced.matches||document.getElementById('todo-editor').open||!document.getElementById('detail-overlay').hidden||window.DashboardPaymentPet&&window.DashboardPaymentPet.paused()||panel.querySelector('.todo-dragging');
@@ -77,9 +83,14 @@
     var world=platforms();
     layer.style.clipPath='inset('+world.top+'px '+Math.max(0,world.width-world.right)+'px 0 '+world.left+'px)';
     cats.forEach(function(cat,index){
-      if(elapsed>=cat.start+cat.duration+cat.wait || !world.points.some(function(p){return p.id===cat.target;})){
-        var shelf=world.points.find(function(p){return p.id===cat.target;});
-        if(!shelf || Math.random()<.2)shelf=world.points[Math.floor(Math.random()*world.points.length)];
+      function clearOfOthers(point){return cats.every(function(other){return other===cat || other.el.hidden || apart(point,other.point) && apart(point,other.to);});}
+      var options=world.points.filter(function(p){return world.safe({x:p.left,y:p.y}) && clearOfOthers({x:p.left,y:p.y});});
+      if(!options.length){cat.el.hidden=true;return;}
+      if(cat.el.hidden){var spawn=options[0];cat.point={x:spawn.left,y:spawn.y};cat.from=cat.point;cat.to=cat.point;cat.target=spawn.id;cat.duration=0;cat.start=elapsed;}
+      cat.el.hidden=false;
+      if(elapsed>=cat.start+cat.duration+cat.wait || !options.some(function(p){return p.id===cat.target;})){
+        var shelf=options.find(function(p){return p.id===cat.target;});
+        if(!shelf || Math.random()<.2)shelf=options[Math.floor(Math.random()*options.length)];
         cat.target=shelf.id;
         cat.from={x:Math.max(world.left,Math.min(world.right-52,cat.point.x)),y:Math.max(world.top,Math.min(world.bottom,cat.point.y))};
         cat.to={x:Math.max(shelf.left,Math.min(shelf.right,cat.from.x+(Math.random()-.5)*72)),y:shelf.y};
@@ -91,11 +102,11 @@
       if(cat.target==='idle'){cat.from=cat.to;cat.start=elapsed;cat.duration=0;}
       var progress=cat.duration?(elapsed-cat.start)/cat.duration:1,moving=progress<1;
       var next=position(cat.from,cat.to,progress,cat.jump);
-      if(!world.safe(next) && world.safe(cat.point)){
+      if((!world.safe(next) || !clearOfOthers(next)) && world.safe(cat.point) && clearOfOthers(cat.point)){
         cat.from=cat.point;cat.to=cat.point;cat.duration=0;cat.start=elapsed;moving=false;next=cat.point;
       }
       cat.point=next;
-      cat.el.style.visibility=world.safe(cat.point)?'visible':'hidden';
+      cat.el.style.visibility=world.safe(cat.point)&&clearOfOthers(cat.point)?'visible':'hidden';
       cat.el.style.transform='translate('+cat.point.x+'px,'+cat.point.y+'px)';
       cat.el.style.setProperty('--kitten-face',cat.face);
       cat.el.classList.toggle('is-walking',moving&&!cat.jump);cat.el.classList.toggle('is-jumping',moving&&cat.jump);
