@@ -248,10 +248,6 @@
     });
     if (!pastList.children.length) pastList.appendChild(node('p','todo-empty','지난 날짜 없음'));
     if (!list.children.length) list.appendChild(node('p','todo-empty','남은 날짜 없음'));
-    var cats = node('div','todo-cats'); cats.setAttribute('aria-hidden','true');
-    cats.appendChild(node('span','todo-black-cat','🐈‍⬛'));
-    cats.appendChild(node('span','todo-spotted-cat'));
-    todayPanel.appendChild(cats);
     renderUndo(); document.getElementById('todo-feedback').textContent = message;
     if (restoreFocus && !editor.open) {
       var focusedRow = Array.prototype.filter.call(panel.querySelectorAll('.todo-row'),function (element) { return element.dataset.todoId === restoreFocus.id; })[0];
@@ -316,18 +312,6 @@
   window.addEventListener('online',sync);
   window.addEventListener('dashboard-schedules-updated',function () { if (!panel.hidden && !dragging && !busy) render(); });
   window.addEventListener('focus',sync);
-  setInterval(function () {
-    if (panel.hidden || document.hidden) return;
-    var cats = todayPanel.querySelector('.todo-cats');
-    if (!cats) return;
-    var paused = editor.open || !document.getElementById('detail-overlay').hidden || window.DashboardPaymentPet && window.DashboardPaymentPet.paused();
-    cats.classList.toggle('is-paused',!!paused);
-    if (paused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    var rows = todayPanel.querySelectorAll('.todo-row,.todo-schedule-row');
-    var area = todayPanel.getBoundingClientRect();
-    var target = rows.length ? rows[Math.floor(Date.now()/6000)%rows.length].getBoundingClientRect().top-area.top : 52;
-    cats.style.top = Math.max(40,Math.min(area.height-60,target)) + 'px';
-  },1000);
   setInterval(sync,5000);
   sync();
   new MutationObserver(function () { if (document.getElementById('detail-overlay').hidden) sync(); }).observe(document.getElementById('detail-overlay'),{attributes:true,attributeFilter:['hidden']});

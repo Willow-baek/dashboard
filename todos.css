@@ -87,11 +87,20 @@
 .todo-schedule-label { font-size: 12px; opacity: .8; }
 .todo-schedule-title { font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
 .todo-today { position: relative; }
-.todo-today-items { padding-right: 52px; }
-.todo-cats { position: absolute; top: 46px; right: 8px; width: 48px; height: 64px; pointer-events: none; transition: top 1.8s ease-in-out; }
-.todo-black-cat { display: block; font-size: 30px; animation: todoCatClimb 3s ease-in-out infinite alternate; }
-.todo-spotted-cat { display: block; width: 44px; height: 36px; background: url('assets/house-cat-walk.png') left center / 400% 100% no-repeat; animation: todoCatSteps .8s steps(4) infinite; }
-@keyframes todoCatClimb { to { transform: translateY(-8px) rotate(-8deg); } }
-@keyframes todoCatSteps { to { background-position: 133.333% center; } }
-.todo-cats.is-paused, .todo-cats.is-paused * { animation-play-state: paused; transition: none; }
-@media (prefers-reduced-motion: reduce) { .todo-cats, .todo-cats * { animation: none; transition: none; } }
+#todo-panel { position: relative; }
+.todo-pet-world { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 5; }
+.todo-kitten { position: absolute; left: 0; top: 0; width: 76px; height: 76px; will-change: transform; }
+.todo-kitten svg { width: 100%; height: 100%; overflow: visible; transform: scaleX(var(--kitten-face,1)); }
+.kitten-tail { transform-origin: 74px 76px; animation: kittenTail 2.4s ease-in-out infinite alternate; }
+.kitten-eyes { transform-origin: 49px 40px; animation: kittenBlink 6.7s infinite; }
+.is-calico .kitten-eyes { animation-delay: 2s; }
+.is-walking .kitten-body { animation: kittenBob .32s ease-in-out infinite alternate; }
+.is-walking .leg-a { transform-origin: 34px 80px; animation: kittenStep .32s ease-in-out infinite alternate; }
+.is-walking .leg-b { transform-origin: 63px 80px; animation: kittenStep .32s ease-in-out infinite alternate-reverse; }
+.is-jumping .kitten-body { transform: rotate(-7deg) scaleY(.94); transform-origin: 50px 70px; }
+.is-resting * { animation-play-state: paused !important; }
+@keyframes kittenTail { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
+@keyframes kittenBlink { 0%,45%,49%,100% { transform: scaleY(1); } 47% { transform: scaleY(.08); } }
+@keyframes kittenBob { to { transform: translateY(-2px); } }
+@keyframes kittenStep { from { transform: translateX(-3px) rotate(-12deg); } to { transform: translateX(3px) rotate(12deg); } }
+@media (prefers-reduced-motion: reduce) { .todo-kitten * { animation: none !important; } }
