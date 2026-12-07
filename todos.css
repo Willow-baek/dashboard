@@ -109,3 +109,7 @@
 .is-walking .kitten-body, .is-jumping .kitten-body { display: none; }
 .is-walking .kitten-profile, .is-jumping .kitten-profile { display: block; }
 .todo-kitten .kitten-tail { animation-duration: 5s; }
+
+/* Keep the character lane separate from labels, checkboxes and menus. */
+.todo-today-items { padding-right: 66px; box-sizing: border-box; }
+.todo-today-items > .todo-row { min-height: 58px; box-sizing: border-box; }

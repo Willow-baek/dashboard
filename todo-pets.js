@@ -39,14 +39,17 @@
     var area=panel.getBoundingClientRect(), controls=panel.querySelector('.todo-controls').getBoundingClientRect();
     var top=controls.bottom-area.top+8,bottom=area.height-12;
     var today=document.getElementById('todo-today').getBoundingClientRect();
-    var fallback={id:'idle',left:today.left-area.left+18,right:today.left-area.left+78,y:Math.max(top,Math.min(bottom-52,today.bottom-area.top-58))};
+    var laneRight=today.right-area.left-58, laneLeft=laneRight-6;
+    var heading=document.querySelector('#todo-today .todo-day-heading');
+    if(heading)top=Math.max(top,heading.getBoundingClientRect().bottom-area.top+4);
+    var fallback={id:'idle',left:laneLeft,right:laneRight,y:Math.max(top,Math.min(bottom-52,today.bottom-area.top-58))};
     var points=[];
     panel.querySelectorAll('#todo-today .todo-row:not(.is-done)').forEach(function (row) {
       var r=row.getBoundingClientRect(), y=r.bottom-area.top-48;
-      if(r.top>=Math.max(controls.bottom,today.top) && r.bottom<=Math.min(today.bottom,area.bottom))points.push({id:row.dataset.todoId,left:r.left-area.left+8,right:Math.max(r.left-area.left+8,r.right-area.left-56),y:Math.max(top,y)});
+      if(r.top>=Math.max(controls.bottom,today.top) && r.bottom<=Math.min(today.bottom,area.bottom))points.push({id:row.dataset.todoId,left:laneLeft,right:laneRight,y:Math.max(top,y)});
     });
     if(!points.length)points.push(fallback);
-    return {points:points,top:top,bottom:Math.max(top,bottom-52),width:area.width};
+    return {points:points,left:laneLeft,right:laneRight+52,top:top,bottom:Math.max(top,bottom-52),width:area.width};
   }
   var last=0,elapsed=0,initialized=false;
   function frame(time) {
@@ -62,13 +65,13 @@
     if(paused)return;
     elapsed+=dt;
     var world=platforms();
-    layer.style.clipPath='inset('+world.top+'px 0 0 0)';
+    layer.style.clipPath='inset('+world.top+'px '+Math.max(0,world.width-world.right)+'px 0 '+world.left+'px)';
     cats.forEach(function(cat,index){
       if(elapsed>=cat.start+cat.duration+cat.wait || !world.points.some(function(p){return p.id===cat.target;})){
         var shelf=world.points.find(function(p){return p.id===cat.target;});
         if(!shelf || Math.random()<.2)shelf=world.points[Math.floor(Math.random()*world.points.length)];
         cat.target=shelf.id;
-        cat.from={x:Math.max(8,Math.min(world.width-56,cat.point.x)),y:Math.max(world.top,Math.min(world.bottom,cat.point.y))};
+        cat.from={x:Math.max(world.left,Math.min(world.right-52,cat.point.x)),y:Math.max(world.top,Math.min(world.bottom,cat.point.y))};
         cat.to={x:Math.max(shelf.left,Math.min(shelf.right,cat.from.x+(Math.random()-.5)*72)),y:shelf.y};
         cat.jump=Math.abs(cat.to.y-cat.from.y)>15;
         cat.duration=cat.jump?1100:Math.max(1800,Math.abs(cat.to.x-cat.from.x)/22*1000);
