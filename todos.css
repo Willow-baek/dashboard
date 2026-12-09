@@ -112,3 +112,8 @@
 .todo-kitten .kitten-eyes { animation: none; }
 @keyframes kittenQuietTail { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
 @media (prefers-reduced-motion: reduce) { .todo-kitten .kitten-tail { animation: none; } }
+
+.kitten-cheer { position: absolute; width: 148px; box-sizing: border-box; padding: 9px 11px; border: 1px solid #b7c8ba; border-radius: 12px; background: #f8fbf6; color: #293d31; font-size: 12px; line-height: 1.5; pointer-events: none; }
+.kitten-cheer strong { display: block; margin-bottom: 3px; font-size: 14px; }
+.kitten-cheer span { display: block; }
+.kitten-cheer { word-break: keep-all; overflow-wrap: break-word; }

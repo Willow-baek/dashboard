@@ -50,7 +50,7 @@
       Array.from(range.getClientRects()).forEach(function(r){obstacles.push({left:r.left-area.left-5,right:r.right-area.left+5,top:r.top-area.top-5,bottom:r.bottom-area.top+5});});
     });
     document.querySelectorAll('#todo-today input,#todo-today .todo-more').forEach(function(el){var r=el.getBoundingClientRect();obstacles.push({left:r.left-area.left-4,right:r.right-area.left+4,top:r.top-area.top-4,bottom:r.bottom-area.top+4});});
-    function safe(p){return p.x>=left && p.x+51<=right && p.y>=top && p.y+51<=bottom && !obstacles.some(function(r){return p.x<r.right && p.x+51>r.left && p.y<r.bottom && p.y+51>r.top;});}
+    function safe(p,w,h){w=w||51;h=h||51;return p.x>=left && p.x+w<=right && p.y>=top && p.y+h<=bottom && !obstacles.some(function(r){return p.x<r.right && p.x+w>r.left && p.y<r.bottom && p.y+h>r.top;});}
     var points=[];
     panel.querySelectorAll('#todo-today .todo-row:not(.is-done)').forEach(function(row){
       var r=row.getBoundingClientRect(),y=Math.max(top,r.bottom-area.top-49);
@@ -62,9 +62,30 @@
     if(!points.length)points.push({id:'hidden',left:left,right:left,y:top});
     return {points:points,left:left,right:right,top:top,bottom:Math.max(top,bottom-51),width:area.width,safe:safe};
   }
-  var initialized=false;
+  var cheers=[
+    ['벌걱지그','벌써 걱정하지 마. 지금 그 일이 일어났니?'],
+    ['고시그별','고민하지 마! 시간 아깝다. 그거 생각보다 별거 아니야.'],
+    ['생하일시','생각하지 말기, 일단 시작하기.']
+  ];
+  var bubble=document.createElement('div');bubble.className='kitten-cheer';bubble.hidden=true;layer.appendChild(bubble);
+  var initialized=false, activeTime=0,lastTick=Date.now(),nextCheer=60000,hideAt=0,lastCheer=-1,bubblePoint=null;
+  function cheer(world){
+    var visible=cats.filter(function(cat){return !cat.el.hidden && world.safe(cat.point);});
+    if(!visible.length)return;
+    var cat=visible[Math.floor(Math.random()*visible.length)];
+    var choices=cheers.map(function(_,index){return index;}).filter(function(index){return index!==lastCheer;});
+    lastCheer=choices[Math.floor(Math.random()*choices.length)];
+    bubble.replaceChildren();var title=document.createElement('strong'),detail=document.createElement('span');
+    title.textContent=cheers[lastCheer][0];detail.textContent=cheers[lastCheer][1];bubble.append(title,detail);bubble.hidden=false;
+    var width=bubble.offsetWidth,height=bubble.offsetHeight;
+    var candidates=[{x:cat.point.x-width/2+25,y:cat.point.y-height-8},{x:cat.point.x+59,y:cat.point.y},{x:cat.point.x-width-8,y:cat.point.y},{x:cat.point.x-width/2+25,y:cat.point.y+59}];
+    bubblePoint=candidates.find(function(point){return world.safe(point,width,height) && cats.every(function(other){return other.el.hidden || point.x+width<=other.point.x || point.x>=other.point.x+51 || point.y+height<=other.point.y || point.y>=other.point.y+51;});});
+    if(!bubblePoint){bubble.hidden=true;return;}
+    bubble.style.left=bubblePoint.x+'px';bubble.style.top=bubblePoint.y+'px';hideAt=activeTime+8000;
+  }
   function update() {
-    if(panel.hidden){initialized=false;return;}
+    var now=Date.now(),delta=Math.min(500,now-lastTick);lastTick=now;
+    if(panel.hidden){initialized=false;bubble.hidden=true;return;}
     var world=platforms();
     layer.style.clipPath='inset('+world.top+'px '+Math.max(0,world.width-world.right)+'px 0 '+world.left+'px)';
     if(!initialized){
@@ -77,6 +98,10 @@
     }
     var paused=document.hidden||reduced.matches||document.getElementById('todo-editor').open||!document.getElementById('detail-overlay').hidden||window.DashboardPaymentPet&&window.DashboardPaymentPet.paused();
     layer.classList.toggle('is-resting',!!paused);
+    if(paused){bubble.hidden=true;return;}
+    activeTime+=delta;
+    if(!bubble.hidden && (activeTime>=hideAt || !world.safe(bubblePoint,bubble.offsetWidth,bubble.offsetHeight)))bubble.hidden=true;
+    if(activeTime>=nextCheer){cheer(world);nextCheer=activeTime+90000+Math.random()*90000;}
     cats.forEach(function(cat){cat.el.style.visibility=world.safe(cat.point)?'visible':'hidden';});
   }
   setInterval(update,300);
