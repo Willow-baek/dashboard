@@ -35,6 +35,7 @@
     var value = before < 0 ? rank(after) - 1 : after >= sorted.length ? rank(before) + 1 : (rank(before) + rank(after)) / 2;
     return Object.assign({},sorted[index],{order:value});
   }
+  function hasPendingOnDate(items,date,today) { return items.some(function (item) { return !item.deleted && !item.done && displayDate(item,today) === date; }); }
   function upsert(items,item) {
     var found = false;
     var result = items.map(function (entry) { if (entry.id !== item.id) return entry; found = true; return item; });
@@ -46,5 +47,5 @@
     return {today:active.filter(function (item) { return item.done && item.completedAt && S.seoulKey(new Date(item.completedAt)) === today; }).length,
       week:visible(active,week).filter(function (item) { return item.done; }).length};
   }
-  return {clean:clean,move:move,visible:visible,summary:summary,upsert:upsert,displayDate:displayDate,ordered:ordered,reorder:reorder};
+  return {clean:clean,move:move,visible:visible,summary:summary,upsert:upsert,displayDate:displayDate,ordered:ordered,reorder:reorder,hasPendingOnDate:hasPendingOnDate};
 }));

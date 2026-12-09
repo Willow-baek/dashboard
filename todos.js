@@ -244,9 +244,11 @@
     }
     todayPanel.appendChild(groupFor(today(),M.ordered(all()).filter(function (item) { return !item.deleted && M.displayDate(item,today()) === today(); }),true));
     Array.from({length:7},function (_,index) { return S.addDays(week,index); }).filter(function (date) { return date !== today(); }).forEach(function (date) {
-      (date < today() ? pastList : list).appendChild(groupFor(date,items.filter(function (item) { return M.displayDate(item,today()) === date; }),false));
+      var matching = items.filter(function (item) { return M.displayDate(item,today()) === date; });
+      if (date < today() && !M.hasPendingOnDate(matching,date,today())) return;
+      (date < today() ? pastList : list).appendChild(groupFor(date,matching,false));
     });
-    if (!pastList.children.length) pastList.appendChild(node('p','todo-empty','지난 날짜 없음'));
+    if (!pastList.children.length) pastList.appendChild(node('p','todo-empty','남은 할 일 없음'));
     if (!list.children.length) list.appendChild(node('p','todo-empty','남은 날짜 없음'));
     renderUndo(); document.getElementById('todo-feedback').textContent = message;
     if (restoreFocus && !editor.open) {

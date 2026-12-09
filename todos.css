@@ -108,4 +108,7 @@
 .kitten-profile { display: none; }
 .is-walking .kitten-body, .is-jumping .kitten-body { display: none; }
 .is-walking .kitten-profile, .is-jumping .kitten-profile { display: block; }
-.todo-kitten .kitten-tail { animation-duration: 5s; }
+.todo-kitten .kitten-tail { animation: kittenQuietTail 6s ease-in-out infinite alternate; }
+.todo-kitten .kitten-eyes { animation: none; }
+@keyframes kittenQuietTail { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+@media (prefers-reduced-motion: reduce) { .todo-kitten .kitten-tail { animation: none; } }

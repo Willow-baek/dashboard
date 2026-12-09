@@ -55,3 +55,13 @@ test('dragging directly across several tasks uses the requested insertion positi
  assert.deepEqual(M.ordered(M.upsert(tasks,M.reorder(tasks,'a',3))).map(x=>x.id),['b','c','d','a']);
  assert.deepEqual(M.ordered(M.upsert(tasks,M.reorder(tasks,'d',-3))).map(x=>x.id),['d','a','b','c']);
 });
+test('past dates stay only while an unfinished task remains, without deleting completed history',()=>{
+ const completed={...item(),date:'2026-12-08',done:true};
+ const pending={...completed,id:'pending',done:false};
+ assert.equal(M.hasPendingOnDate([],'2026-12-08','2026-12-09'),false);
+ assert.equal(M.hasPendingOnDate([completed],'2026-12-08','2026-12-09'),false);
+ assert.equal(M.hasPendingOnDate([completed,pending],'2026-12-08','2026-12-09'),true);
+ assert.equal(M.hasPendingOnDate([completed,{...pending,deleted:true}],'2026-12-08','2026-12-09'),false);
+ assert.equal(M.hasPendingOnDate([completed,{...pending,done:true}],'2026-12-08','2026-12-09'),false);
+ assert.equal(completed.done,true);
+});
