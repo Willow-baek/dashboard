@@ -67,8 +67,14 @@
     ['고시그별','고민하지 마! 시간 아깝다. 그거 생각보다 별거 아니야.'],
     ['생하일시','생각하지 말기, 일단 시작하기.']
   ];
-  var bubble=document.createElement('div');bubble.className='kitten-cheer';bubble.hidden=true;layer.appendChild(bubble);
-  var initialized=false, activeTime=0,lastTick=Date.now(),nextCheer=60000,hideAt=0,lastCheer=-1,bubblePoint=null;
+  var bubble=document.createElement('button');bubble.type='button';bubble.className='kitten-cheer';bubble.hidden=true;layer.removeAttribute('aria-hidden');layer.appendChild(bubble);
+  var initialized=false, activeTime=0,lastTick=Date.now(),nextCheer=60000,hideAt=0,lastCheer=-1,bubblePoint=null,expanded=false;
+  bubble.addEventListener('click',function(){
+    if(expanded){bubble.hidden=true;expanded=false;return;}
+    var detail=bubble.querySelector('span');detail.hidden=false;expanded=true;
+    bubble.setAttribute('aria-expanded','true');bubble.setAttribute('aria-label',cheers[lastCheer][0]+' · '+cheers[lastCheer][1]+' · 누르면 닫기');hideAt=Infinity;
+    if(!platforms().safe(bubblePoint,bubble.offsetWidth,bubble.offsetHeight)){bubble.hidden=true;expanded=false;}
+  });
   function cheer(world){
     var visible=cats.filter(function(cat){return !cat.el.hidden && world.safe(cat.point);});
     if(!visible.length)return;
@@ -76,32 +82,33 @@
     var choices=cheers.map(function(_,index){return index;}).filter(function(index){return index!==lastCheer;});
     lastCheer=choices[Math.floor(Math.random()*choices.length)];
     bubble.replaceChildren();var title=document.createElement('strong'),detail=document.createElement('span');
-    title.textContent=cheers[lastCheer][0];detail.textContent=cheers[lastCheer][1];bubble.append(title,detail);bubble.hidden=false;
+    expanded=false;bubble.setAttribute('aria-expanded','false');bubble.setAttribute('aria-label',cheers[lastCheer][0]+' · 누르면 뜻 보기');title.textContent=cheers[lastCheer][0];detail.textContent=cheers[lastCheer][1];bubble.append(title,detail);bubble.hidden=false;
     var width=bubble.offsetWidth,height=bubble.offsetHeight;
     var candidates=[{x:cat.point.x-width/2+25,y:cat.point.y-height-8},{x:cat.point.x+59,y:cat.point.y},{x:cat.point.x-width-8,y:cat.point.y},{x:cat.point.x-width/2+25,y:cat.point.y+59}];
     bubblePoint=candidates.find(function(point){return world.safe(point,width,height) && cats.every(function(other){return other.el.hidden || point.x+width<=other.point.x || point.x>=other.point.x+51 || point.y+height<=other.point.y || point.y>=other.point.y+51;});});
     if(!bubblePoint){bubble.hidden=true;return;}
+    detail.hidden=true;
     bubble.style.left=bubblePoint.x+'px';bubble.style.top=bubblePoint.y+'px';hideAt=activeTime+8000;
   }
   function update() {
     var now=Date.now(),delta=Math.min(500,now-lastTick);lastTick=now;
-    if(panel.hidden){initialized=false;bubble.hidden=true;return;}
+    if(panel.hidden){initialized=false;bubble.hidden=true;expanded=false;return;}
     var world=platforms();
     layer.style.clipPath='inset('+world.top+'px '+Math.max(0,world.width-world.right)+'px 0 '+world.left+'px)';
     if(!initialized){
       cats.forEach(function(cat,index){
         var options=world.points.filter(function(p){return world.safe({x:p.left,y:p.y}) && cats.slice(0,index).every(function(other){return other.el.hidden || apart({x:p.left,y:p.y},other.point);});});
-        cat.el.hidden=!options.length;
+        cat.el.setAttribute('aria-hidden','true');cat.el.hidden=!options.length;
         if(options.length){var shelf=options[Math.floor(options.length/2)];cat.point={x:shelf.left,y:shelf.y};cat.el.style.transform='translate('+cat.point.x+'px,'+cat.point.y+'px)';}
       });
       initialized=true;
     }
     var paused=document.hidden||reduced.matches||document.getElementById('todo-editor').open||!document.getElementById('detail-overlay').hidden||window.DashboardPaymentPet&&window.DashboardPaymentPet.paused();
     layer.classList.toggle('is-resting',!!paused);
-    if(paused){bubble.hidden=true;return;}
+    if(paused){bubble.hidden=true;expanded=false;return;}
     activeTime+=delta;
-    if(!bubble.hidden && (activeTime>=hideAt || !world.safe(bubblePoint,bubble.offsetWidth,bubble.offsetHeight)))bubble.hidden=true;
-    if(activeTime>=nextCheer){cheer(world);nextCheer=activeTime+90000+Math.random()*90000;}
+    if(!bubble.hidden && (activeTime>=hideAt || !world.safe(bubblePoint,bubble.offsetWidth,bubble.offsetHeight))){bubble.hidden=true;expanded=false;}
+    if(activeTime>=nextCheer && !expanded){cheer(world);nextCheer=activeTime+90000+Math.random()*90000;}
     cats.forEach(function(cat){cat.el.style.visibility=world.safe(cat.point)?'visible':'hidden';});
   }
   setInterval(update,300);
