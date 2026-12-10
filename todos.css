@@ -120,3 +120,7 @@
 
 .kitten-cheer span[hidden] { display: none; }
 .kitten-cheer:focus-visible { outline: 2px solid #176f48; outline-offset: 3px; }
+
+.todo-kitten { pointer-events: auto; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.todo-kitten.is-dragged { cursor: grabbing; }
+.todo-kitten:focus-visible { outline: 2px solid #78a38c; outline-offset: 2px; border-radius: 12px; }

@@ -68,6 +68,60 @@
     ['생하일시','생각하지 말기, 일단 시작하기.']
   ];
   var bubble=document.createElement('button');bubble.type='button';bubble.className='kitten-cheer';bubble.hidden=true;layer.removeAttribute('aria-hidden');layer.appendChild(bubble);
+  var savedPositions=[];
+  try { savedPositions=JSON.parse(localStorage.getItem('dashboard-kitten-positions-v1'))||[]; } catch(error) {}
+  var draggedCat=null;
+  function rememberPositions(){
+    var area=panel.getBoundingClientRect();
+    savedPositions=cats.map(function(cat){return {x:cat.point.x/area.width,y:cat.point.y/area.height};});
+    try { localStorage.setItem('dashboard-kitten-positions-v1',JSON.stringify(savedPositions)); } catch(error) {}
+  }
+  function nearestSpot(cat,desired){
+    var world=platforms(),best=null,distance=Infinity;
+    function consider(point){
+      if(!world.safe(point) || !cats.every(function(other){return other===cat || other.el.hidden || apart(point,other.point);}))return;
+      var d=Math.hypot(point.x-desired.x,point.y-desired.y);
+      if(d<distance){best=point;distance=d;}
+    }
+    consider(desired);
+    if(best)return best;
+    for(var y=world.top;y<=world.bottom;y+=8)for(var x=world.left;x<=world.right-51;x+=8)consider({x:x,y:y});
+    return best;
+  }
+  cats.forEach(function(cat,index){
+    var drag=null;
+    cat.el.title='잡아서 위치 옮기기';cat.el.tabIndex=0;cat.el.setAttribute('role','button');
+    cat.el.setAttribute('aria-label',(index?'점박이':'검은 고양이')+' 위치 옮기기 · 방향키로도 이동');
+    cat.el.querySelector('svg').setAttribute('aria-hidden','true');
+    function place(point){cat.point=point;cat.el.style.transform='translate('+point.x+'px,'+point.y+'px)';}
+    cat.el.addEventListener('pointerdown',function(event){
+      if(event.button!==0 || draggedCat)return;
+      event.preventDefault();cat.el.focus({preventScroll:true});bubble.hidden=true;expanded=false;
+      drag={id:event.pointerId,x:event.clientX,y:event.clientY,origin:{x:cat.point.x,y:cat.point.y},desired:cat.point};
+      draggedCat=cat;cat.el.classList.add('is-dragged');cat.el.setPointerCapture(event.pointerId);
+    });
+    cat.el.addEventListener('pointermove',function(event){
+      if(!drag || drag.id!==event.pointerId)return;
+      event.preventDefault();drag.desired={x:drag.origin.x+event.clientX-drag.x,y:drag.origin.y+event.clientY-drag.y};
+      var point=nearestSpot(cat,drag.desired);if(point)place(point);
+    });
+    function finish(event,cancel){
+      if(!drag || drag.id!==event.pointerId)return;
+      var current=drag;drag=null;draggedCat=null;cat.el.classList.remove('is-dragged');
+      var point=cancel?current.origin:nearestSpot(cat,current.desired)||current.origin;
+      place(point);if(cat.el.hasPointerCapture(current.id))cat.el.releasePointerCapture(current.id);
+      if(!cancel)rememberPositions();
+    }
+    cat.el.addEventListener('pointerup',function(event){finish(event,false);});
+    cat.el.addEventListener('pointercancel',function(event){finish(event,true);});
+    cat.el.addEventListener('lostpointercapture',function(event){finish(event,true);});
+    cat.el.addEventListener('keydown',function(event){
+      if(event.key==='Escape' && drag){finish({pointerId:drag.id},true);return;}
+      var deltas={ArrowLeft:[-8,0],ArrowRight:[8,0],ArrowUp:[0,-8],ArrowDown:[0,8]},d=deltas[event.key];
+      if(!d)return;event.preventDefault();var point=nearestSpot(cat,{x:cat.point.x+d[0],y:cat.point.y+d[1]});
+      if(point){place(point);rememberPositions();}
+    });
+  });
   var initialized=false, activeTime=0,lastTick=Date.now(),nextCheer=60000,hideAt=0,lastCheer=-1,bubblePoint=null,expanded=false;
   bubble.addEventListener('click',function(){
     if(expanded){bubble.hidden=true;expanded=false;return;}
@@ -98,12 +152,14 @@
     if(!initialized){
       cats.forEach(function(cat,index){
         var options=world.points.filter(function(p){return world.safe({x:p.left,y:p.y}) && cats.slice(0,index).every(function(other){return other.el.hidden || apart({x:p.left,y:p.y},other.point);});});
-        cat.el.setAttribute('aria-hidden','true');cat.el.hidden=!options.length;
+        cat.el.hidden=!options.length;var area=panel.getBoundingClientRect(),saved=savedPositions[index];
+        var restored=saved&&{x:saved.x*area.width,y:saved.y*area.height};
+        if(restored && world.safe(restored) && cats.slice(0,index).every(function(other){return other.el.hidden||apart(restored,other.point);})){cat.el.hidden=false;cat.point=restored;cat.el.style.transform='translate('+restored.x+'px,'+restored.y+'px)';return;}
         if(options.length){var shelf=options[Math.floor(options.length/2)];cat.point={x:shelf.left,y:shelf.y};cat.el.style.transform='translate('+cat.point.x+'px,'+cat.point.y+'px)';}
       });
       initialized=true;
     }
-    var paused=document.hidden||reduced.matches||document.getElementById('todo-editor').open||!document.getElementById('detail-overlay').hidden||window.DashboardPaymentPet&&window.DashboardPaymentPet.paused();
+    var paused=draggedCat||document.hidden||reduced.matches||document.getElementById('todo-editor').open||!document.getElementById('detail-overlay').hidden||window.DashboardPaymentPet&&window.DashboardPaymentPet.paused();
     layer.classList.toggle('is-resting',!!paused);
     if(paused){bubble.hidden=true;expanded=false;return;}
     activeTime+=delta;
